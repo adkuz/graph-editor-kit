@@ -1,7 +1,431 @@
-*{box-sizing:border-box}body{margin:0;background:#f5f7f4;color:#19362f;font:16px system-ui,sans-serif}main{max-width:1160px;margin:auto;padding:28px clamp(12px,4vw,52px)}header,.toolbar,.inspector nav{display:flex;align-items:center;gap:16px}header{margin-bottom:25px}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-.05em;margin:0}.app-icon{background:#153d34;color:#b4fcab;border-radius:11px;padding:3px 10px;font-size:26px}.save{margin-left:auto;background:#153d34;color:white;padding:11px 16px;border-radius:8px;border:0}button,select{font:inherit;cursor:pointer}.workspace,.inspector{border:1px solid #c7d3cc;background:white;border-radius:14px;overflow:hidden}.toolbar{flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #d3dfd8;gap:10px}.toolbar strong{margin-right:auto;font:600 17px monospace}.toolbar label{font-size:14px}.toolbar select{background:white;color:inherit;border:1px solid #b4c8bd;border-radius:6px;padding:4px}.stage{height:clamp(330px,48vh,560px);background:#f7faf6}.hint{color:#466153;font-size:14px;padding:9px 16px;border-top:1px solid #dae6dd}.card,.compact{background:#fff;border:1.5px solid #437562;color:#1c4438;position:relative;box-shadow:0 3px 10px #203b3214}.card{border-radius:9px;width:132px;padding:10px 14px;display:grid;gap:3px}.card strong{font-size:20px}.card small,.entity{font:12px monospace}.entity{color:#4b6b5c}.compact{border-radius:24px;padding:8px 16px;font-weight:650;background:#dff0db}.react-flow__handle{background:#00796c;width:7px;height:7px}.edge-grip{pointer-events:all;cursor:grab;touch-action:none;position:absolute;border:3px solid #00796c;border-radius:99px;background:#fff;width:13px;height:13px}.edge-caption{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font:12px monospace;color:#00685d;background:#f7faf6;padding:2px 5px}.inspector{margin-top:18px}.inspector nav{padding:10px 14px;flex-wrap:wrap;gap:6px;border-bottom:1px solid #d6e0da}.inspector nav button{padding:6px 9px;background:transparent;color:#365c4c;border:0;border-radius:5px}.inspector nav button[aria-pressed=true]{background:#e0efdf;color:#173e33}.inspector nav span{margin-left:auto;font-size:14px}.inspector pre,.inspector ol{padding:14px 18px;margin:0;max-height:220px;overflow:auto;font:14px/1.65 ui-monospace,monospace}.inspector li{list-style:none}.inspector b{color:#00796c}
-.open { cursor:pointer; padding: 9px 14px; border: 1px solid #b8c7c0; border-radius: 8px; background: white; color: #174d44; font-weight: 600; }
-.open input { position:absolute; width:1px; height:1px; opacity:0; }
-.open:focus-within { outline:2px solid #00796c; }
-.error { margin: 12px auto; padding: 12px; max-width: 1100px; color:#922; background:#fff0ef; border:1px solid #e6adad; border-radius:8px; }
-.add-node,.form-actions button{border:1px solid #aec3b8;background:#fff;color:#204a3e;border-radius:7px;padding:7px 11px;font-weight:600}.add-node:hover,.form-actions button:hover{background:#edf6ef}.node-form{padding:18px;display:grid;gap:14px}.node-form-heading h2{font-size:19px;margin:0}.node-form-heading p,.node-form small{color:#526d60;font-size:13px;margin:3px 0 0}.node-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.node-form label{display:grid;gap:5px;font-size:14px;font-weight:600}.node-form input,.node-form textarea{width:100%;border:1px solid #b4c8bd;border-radius:6px;padding:8px 10px;color:#19362f;background:white;font:15px system-ui,sans-serif}.node-form input[readonly]{background:#f1f5f1;color:#526d60}.node-form textarea{font:14px/1.45 ui-monospace,monospace;resize:vertical}.node-form small{font-weight:400}.field-note{font-weight:400;color:#647d70}.form-actions{display:flex;gap:8px;flex-wrap:wrap}.form-actions .primary{background:#153d34;border-color:#153d34;color:white}.form-actions .primary:hover{background:#24574a}.form-actions .danger{margin-left:auto;color:#a03030;border-color:#dfb4b4}.form-actions .danger:hover{background:#fff1ef}.form-error{padding:9px 12px;color:#922;background:#fff0ef;border-radius:6px}.empty-selection{margin:18px;color:#526d60}.react-flow__node.selected .card,.react-flow__node.selected .compact{outline:2px solid #00796c;outline-offset:2px}
-.confirmation-setting{display:flex;align-items:center;gap:5px;white-space:nowrap}.confirmation-setting input{accent-color:#00796c}.delete-dialog{width:min(440px,calc(100vw - 32px));border:1px solid #c7d3cc;border-radius:14px;padding:24px;color:#19362f;box-shadow:0 16px 56px #122d2666}.delete-dialog::backdrop{background:#102c2499}.delete-dialog h2{margin:0 0 12px;font-size:21px}.delete-dialog p{margin:0 0 22px;line-height:1.5}.dialog-actions{display:flex;justify-content:flex-end;gap:10px}.dialog-actions button{border:1px solid #aec3b8;background:white;color:#204a3e;border-radius:7px;padding:9px 14px;font-weight:600}.dialog-actions .danger-confirm{background:#a03030;border-color:#a03030;color:white}.dialog-actions button:hover{filter:brightness(.95)}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f5f7f4;
+  color: #19362f;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 1160px;
+  margin: auto;
+  padding: 28px clamp(12px, 4vw, 52px);
+}
+
+header,
+.toolbar,
+.inspector nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+header {
+  margin-bottom: 25px;
+}
+
+h1 {
+  font-size: clamp(24px, 4vw, 38px);
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+
+.app-icon {
+  background: #153d34;
+  color: #b4fcab;
+  border-radius: 11px;
+  padding: 3px 10px;
+  font-size: 26px;
+}
+
+.save {
+  margin-left: auto;
+  background: #153d34;
+  color: white;
+  padding: 11px 16px;
+  border-radius: 8px;
+  border: 0;
+}
+
+button,
+select {
+  font: inherit;
+  cursor: pointer;
+}
+
+.workspace,
+.inspector {
+  border: 1px solid #c7d3cc;
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid #d3dfd8;
+  gap: 10px;
+}
+
+.toolbar strong {
+  margin-right: auto;
+  font: 600 17px monospace;
+}
+
+.toolbar label {
+  font-size: 14px;
+}
+
+.toolbar select {
+  background: white;
+  color: inherit;
+  border: 1px solid #b4c8bd;
+  border-radius: 6px;
+  padding: 4px;
+}
+
+.stage {
+  height: clamp(330px, 48vh, 560px);
+  background: #f7faf6;
+}
+
+.hint {
+  color: #466153;
+  font-size: 14px;
+  padding: 9px 16px;
+  border-top: 1px solid #dae6dd;
+}
+
+.card,
+.compact {
+  background: #fff;
+  border: 1.5px solid #437562;
+  color: #1c4438;
+  position: relative;
+  box-shadow: 0 3px 10px #203b3214;
+}
+
+.card {
+  border-radius: 9px;
+  width: 132px;
+  padding: 10px 14px;
+  display: grid;
+  gap: 3px;
+}
+
+.card strong {
+  font-size: 20px;
+}
+
+.card small,
+.entity {
+  font: 12px monospace;
+}
+
+.entity {
+  color: #4b6b5c;
+}
+
+.compact {
+  border-radius: 24px;
+  padding: 8px 16px;
+  font-weight: 650;
+  background: #dff0db;
+}
+
+.react-flow__handle {
+  background: #00796c;
+  width: 7px;
+  height: 7px;
+}
+
+.edge-grip {
+  pointer-events: all;
+  cursor: grab;
+  touch-action: none;
+  position: absolute;
+  border: 3px solid #00796c;
+  border-radius: 99px;
+  background: #fff;
+  width: 13px;
+  height: 13px;
+}
+
+.edge-caption {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 12px monospace;
+  color: #00685d;
+  background: #f7faf6;
+  padding: 2px 5px;
+}
+
+.inspector {
+  margin-top: 18px;
+}
+
+.inspector nav {
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #d6e0da;
+}
+
+.add-node,
+.form-actions button {
+  border: 1px solid #aec3b8;
+  background: #fff;
+  color: #204a3e;
+  border-radius: 7px;
+  padding: 7px 11px;
+  font-weight: 600;
+}
+
+.dialog-actions button {
+  border: 1px solid #aec3b8;
+  background: white;
+  color: #204a3e;
+  border-radius: 7px;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+
+.inspector nav button {
+  padding: 6px 9px;
+  background: transparent;
+  color: #365c4c;
+  border: 0;
+  border-radius: 5px;
+}
+
+.inspector nav button[aria-pressed="true"] {
+  background: #e0efdf;
+  color: #173e33;
+}
+
+.inspector nav span {
+  margin-left: auto;
+  font-size: 14px;
+}
+
+.inspector pre,
+.inspector ol {
+  padding: 14px 18px;
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  font:
+    14px/1.65 ui-monospace,
+    monospace;
+}
+
+.inspector li {
+  list-style: none;
+}
+
+.inspector b {
+  color: #00796c;
+}
+
+.open {
+  cursor: pointer;
+  padding: 9px 14px;
+  border: 1px solid #b8c7c0;
+  border-radius: 8px;
+  background: white;
+  color: #174d44;
+  font-weight: 600;
+}
+
+.open input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.open:focus-within {
+  outline: 2px solid #00796c;
+}
+
+.error {
+  margin: 12px auto;
+  padding: 12px;
+  max-width: 1100px;
+  color: #922;
+  background: #fff0ef;
+  border: 1px solid #e6adad;
+  border-radius: 8px;
+}
+
+.add-node:hover,
+.form-actions button:hover {
+  background: #edf6ef;
+}
+
+.node-form {
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.node-form-heading h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.node-form-heading p,
+.node-form small {
+  color: #526d60;
+  font-size: 13px;
+  margin: 3px 0 0;
+}
+
+.node-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.node-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.node-form input,
+.node-form textarea {
+  width: 100%;
+  border: 1px solid #b4c8bd;
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #19362f;
+  background: white;
+  font:
+    15px system-ui,
+    sans-serif;
+}
+
+.node-form input[readonly] {
+  background: #f1f5f1;
+  color: #526d60;
+}
+
+.node-form textarea {
+  font:
+    14px/1.45 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+
+.node-form small {
+  font-weight: 400;
+}
+
+.field-note {
+  font-weight: 400;
+  color: #647d70;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.form-actions .primary {
+  background: #153d34;
+  border-color: #153d34;
+  color: white;
+}
+
+.form-actions .primary:hover {
+  background: #24574a;
+}
+
+.form-actions .danger {
+  margin-left: auto;
+  color: #a03030;
+  border-color: #dfb4b4;
+}
+
+.form-actions .danger:hover {
+  background: #fff1ef;
+}
+
+.form-error {
+  padding: 9px 12px;
+  color: #922;
+  background: #fff0ef;
+  border-radius: 6px;
+}
+
+.empty-selection {
+  margin: 18px;
+  color: #526d60;
+}
+
+.react-flow__node.selected .card,
+.react-flow__node.selected .compact {
+  outline: 2px solid #00796c;
+  outline-offset: 2px;
+}
+
+.confirmation-setting {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.confirmation-setting input {
+  accent-color: #00796c;
+}
+
+.delete-dialog {
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid #c7d3cc;
+  border-radius: 14px;
+  padding: 24px;
+  color: #19362f;
+  box-shadow: 0 16px 56px #122d2666;
+}
+
+.delete-dialog::backdrop {
+  background: #102c2499;
+}
+
+.delete-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+
+.delete-dialog p {
+  margin: 0 0 22px;
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-actions .danger-confirm {
+  background: #a03030;
+  border-color: #a03030;
+  color: white;
+}
+
+.dialog-actions button:hover {
+  filter: brightness(0.95);
+}

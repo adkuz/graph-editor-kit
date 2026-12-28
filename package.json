@@ -18,10 +18,28 @@
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs",
     "build:demo": "npm --prefix demo run build",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "lint": "npm run lint:js && npm run lint:types && npm run lint:css && npm run lint:html && npm run lint:format && npm run lint:make",
+    "lint:js": "eslint . --max-warnings 0",
+    "lint:types": "tsc -p tsconfig.json --noEmit",
+    "lint:css": "stylelint \"**/*.css\" --ignore-path .gitignore --max-warnings 0",
+    "lint:html": "html-validate \"**/*.{html,htm}\" --max-warnings 0",
+    "lint:format": "prettier --check .",
+    "format": "prettier --write .",
+    "lint:make": "make -n init build test demo fmt > /dev/null"
   },
   "devDependencies": {
-    "typescript": "^5.8.3"
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.1.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "15.15.0",
+    "html-validate": "11.30.0",
+    "prettier": "3.10.3",
+    "stylelint": "17.16.0",
+    "stylelint-config-standard": "40.0.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "8.77.0"
   },
   "engines": {
     "node": ">=18"

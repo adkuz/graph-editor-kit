@@ -1,4 +1,4 @@
-.PHONY: init build test demo
+.PHONY: init build test demo lint fmt
 
 init:
 	npm ci
@@ -17,3 +17,15 @@ demo:
 		Linux) xdg-open demo/graph-demo.html ;; \
 		*) printf '%s\n' 'Откройте demo/graph-demo.html в браузере.' ;; \
 	esac
+
+lint:
+	npm run lint
+
+fmt:
+	npm run format
+	-npm run lint:js -- --fix
+	-npm run lint:css -- --fix
+	-npm run lint:html -- --fix
+	npm run format
+	npm run build:demo
+	npm run lint

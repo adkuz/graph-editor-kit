@@ -2,16 +2,16 @@
 
 Один импортируемый TypeScript-пакет для браузерного редактора, расширения VS Code и программного агента. Ниже — целевой публичный интерфейс. Имена функций и назначение согласованы; форму Result и внутреннее устройство пакета агент может выбрать.
 
-| Функция | Вход | Результат |
-|---|---|---|
-| parseDocument | Полный текст PG | Проверенный GraphDocument с графом, раскладкой, ревизией и историей. При ошибке — диагностическое сообщение с местом ошибки. |
-| serializeDocument | Проверенный GraphDocument | Полный текст одного PG-файла в UTF-8 при записи. |
-| readGraph | Текст PG | Текст узлов и связей с их метаданными до строки служебного блока. Раскладка и история в ответ не включаются. |
-| applyAction | Документ, {actor, expectedRevision, ops} | Новый документ и ревизия. Все команды проходят вместе. Отсутствие изменений сохраняет ревизию. При конфликте возвращается текущий номер ревизии. |
-| applyActionWithConfirmation | Геттер актуального документа, действие, необязательный колбэк подтверждения | Асинхронный вариант для хоста; до удаления каждого узла вызывает колбэк. Отказ отменяет всю пачку. |
-| importGraph | Документ, текст логического PG, {actor, expectedRevision} | Разница оформляется как одно действие. У прежних ID сохраняется раскладка, для удалённых сущностей их раскладка очищается. |
-| undo | Документ, {actor, expectedRevision} | Новая запись с undoOf и восстановление данных по истории. |
-| redo | Документ, {actor, expectedRevision} | Новая запись с redoOf и повтор ранее отменённого действия. |
+| Функция                     | Вход                                                                        | Результат                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| parseDocument               | Полный текст PG                                                             | Проверенный GraphDocument с графом, раскладкой, ревизией и историей. При ошибке — диагностическое сообщение с местом ошибки.                     |
+| serializeDocument           | Проверенный GraphDocument                                                   | Полный текст одного PG-файла в UTF-8 при записи.                                                                                                 |
+| readGraph                   | Текст PG                                                                    | Текст узлов и связей с их метаданными до строки служебного блока. Раскладка и история в ответ не включаются.                                     |
+| applyAction                 | Документ, {actor, expectedRevision, ops}                                    | Новый документ и ревизия. Все команды проходят вместе. Отсутствие изменений сохраняет ревизию. При конфликте возвращается текущий номер ревизии. |
+| applyActionWithConfirmation | Геттер актуального документа, действие, необязательный колбэк подтверждения | Асинхронный вариант для хоста; до удаления каждого узла вызывает колбэк. Отказ отменяет всю пачку.                                               |
+| importGraph                 | Документ, текст логического PG, {actor, expectedRevision}                   | Разница оформляется как одно действие. У прежних ID сохраняется раскладка, для удалённых сущностей их раскладка очищается.                       |
+| undo                        | Документ, {actor, expectedRevision}                                         | Новая запись с undoOf и восстановление данных по истории.                                                                                        |
+| redo                        | Документ, {actor, expectedRevision}                                         | Новая запись с redoOf и повтор ранее отменённого действия.                                                                                       |
 
 ### Один вызов из браузера или агента
 
@@ -19,7 +19,7 @@
 const action = {
   actor: "user",
   expectedRevision: 4,
-  ops: [{ op: "layout.setNodePosition", id: "pay", pos: [300, 80] }]
+  ops: [{ op: "layout.setNodePosition", id: "pay", pos: [300, 80] }],
 };
 const result = applyAction(documentAtRevision4, action);
 ```
@@ -30,7 +30,12 @@ const result = applyAction(documentAtRevision4, action);
 
 ```ts
 import { applyActionWithConfirmation } from "graph-editor-kit";
-import type { GraphDocument, Action, NodeDeletionRequest, ActionResult } from "graph-editor-kit";
+import type {
+  GraphDocument,
+  Action,
+  NodeDeletionRequest,
+  ActionResult,
+} from "graph-editor-kit";
 
 // Контракт экспортируемой функции:
 // applyActionWithConfirmation(
@@ -45,11 +50,19 @@ let currentDocument: GraphDocument = openedDocument;
 const original = currentDocument;
 const result = await applyActionWithConfirmation(
   () => currentDocument,
-  { actor: "user", expectedRevision: original.revision, ops: [{ op: "node.remove", id: "pay" }] },
-  { confirmNodeDeletion: ({ node, connectedEdges }) => showDeletionDialog(node, connectedEdges) }
+  {
+    actor: "user",
+    expectedRevision: original.revision,
+    ops: [{ op: "node.remove", id: "pay" }],
+  },
+  {
+    confirmNodeDeletion: ({ node, connectedEdges }) =>
+      showDeletionDialog(node, connectedEdges),
+  },
 );
 // showDeletionDialog принадлежит хосту и возвращает boolean или Promise<boolean>.
-if (result.ok && currentDocument === original) currentDocument = result.document;
+if (result.ok && currentDocument === original)
+  currentDocument = result.document;
 ```
 
 `NodeDeletionRequest` содержит копии `node` и `connectedEdges`. Для нескольких удалений в пачке колбэк вызывается последовательно для каждого узла с учётом предыдущих команд этой пачки. `true` разрешает продолжить, `false` возвращает результат с `cancelled: true` и не применяет пачку. Ошибки колбэка возвращаются в `error`; неверная пачка и конфликт ревизии отклоняются до показа подтверждения. Если документ изменился или был заменён во время ожидания, возвращается `conflict: true` с текущей ревизией.
