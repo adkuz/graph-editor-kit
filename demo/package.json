@@ -8,7 +8,9 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@xyflow/react": "12.12.1"
+    "@xyflow/react": "12.12.1",
+    "graph-editor-kit": "file:..",
+    "@graph-editor-kit/react-flow": "file:../packages/react-flow"
   },
   "devDependencies": {
     "esbuild": "0.25.12"

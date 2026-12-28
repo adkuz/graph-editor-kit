@@ -38,7 +38,7 @@ const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 const obj = (v: any) =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-const fail = (message: string): never => {
+const fail: (message: string) => never = (message) => {
   throw new Error(message);
 };
 
@@ -381,7 +381,7 @@ function applyOps(d: GraphDocument, ops: any[]) {
       e.labels = e.labels.filter((l) => !drop.includes(l));
       for (const l of add) if (!e.labels.includes(l)) e.labels.push(l);
       if (!isNode) {
-        for (const k of ["from", "to"])
+        for (const k of ["from", "to"] as const)
           if (op[k] !== undefined) {
             if (!ident(op[k]) || !own(nodes, op[k]))
               fail("Не найден конец связи");

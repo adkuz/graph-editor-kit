@@ -102,72 +102,6 @@ select {
   border-top: 1px solid #dae6dd;
 }
 
-.card,
-.compact {
-  background: #fff;
-  border: 1.5px solid #437562;
-  color: #1c4438;
-  position: relative;
-  box-shadow: 0 3px 10px #203b3214;
-}
-
-.card {
-  border-radius: 9px;
-  width: 132px;
-  padding: 10px 14px;
-  display: grid;
-  gap: 3px;
-}
-
-.card strong {
-  font-size: 20px;
-}
-
-.card small,
-.entity {
-  font: 12px monospace;
-}
-
-.entity {
-  color: #4b6b5c;
-}
-
-.compact {
-  border-radius: 24px;
-  padding: 8px 16px;
-  font-weight: 650;
-  background: #dff0db;
-}
-
-.react-flow__handle {
-  background: #00796c;
-  width: 7px;
-  height: 7px;
-}
-
-.edge-grip {
-  pointer-events: all;
-  cursor: grab;
-  touch-action: none;
-  position: absolute;
-  border: 3px solid #00796c;
-  border-radius: 99px;
-  background: #fff;
-  width: 13px;
-  height: 13px;
-}
-
-.edge-caption {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  font: 12px monospace;
-  color: #00685d;
-  background: #f7faf6;
-  padding: 2px 5px;
-}
-
 .inspector {
   margin-top: 18px;
 }
@@ -372,12 +306,6 @@ select {
 .empty-selection {
   margin: 18px;
   color: #526d60;
-}
-
-.react-flow__node.selected .card,
-.react-flow__node.selected .compact {
-  outline: 2px solid #00796c;
-  outline-offset: 2px;
 }
 
 .confirmation-setting {

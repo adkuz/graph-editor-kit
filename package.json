@@ -15,26 +15,32 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run build:core && npm run build:canvas",
     "test": "npm run build && node --test test/*.test.mjs",
-    "build:demo": "npm --prefix demo run build",
-    "prepack": "npm run build",
+    "build:demo": "npm run build && npm run build --workspace pg-graph-demo",
+    "prepack": "npm run build:core",
     "lint": "npm run lint:js && npm run lint:types && npm run lint:css && npm run lint:html && npm run lint:format && npm run lint:make",
     "lint:js": "eslint . --max-warnings 0",
-    "lint:types": "tsc -p tsconfig.json --noEmit",
+    "lint:types": "tsc -p tsconfig.json --noEmit && npm run typecheck --workspace @graph-editor-kit/react-flow",
     "lint:css": "stylelint \"**/*.css\" --ignore-path .gitignore --max-warnings 0",
     "lint:html": "html-validate \"**/*.{html,htm}\" --max-warnings 0",
     "lint:format": "prettier --check .",
     "format": "prettier --write .",
-    "lint:make": "make -n init build test demo fmt > /dev/null"
+    "lint:make": "make -n init build test demo fmt > /dev/null",
+    "build:core": "tsc -p tsconfig.json",
+    "build:canvas": "npm run build --workspace @graph-editor-kit/react-flow"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@stylistic/eslint-plugin": "6.1.1",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "15.15.0",
     "html-validate": "11.30.0",
+    "jsdom": "28.1.0",
     "prettier": "3.10.3",
     "stylelint": "17.16.0",
     "stylelint-config-standard": "40.0.0",
@@ -43,5 +49,9 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "workspaces": [
+    "packages/react-flow",
+    "demo"
+  ]
 }

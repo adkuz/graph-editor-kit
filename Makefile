@@ -2,7 +2,6 @@
 
 init:
 	npm ci
-	npm --prefix demo ci
 
 build:
 	npm run build

@@ -1,0 +1,35 @@
+{
+  "name": "@graph-editor-kit/react-flow",
+  "version": "0.1.0",
+  "description": "Reusable React Flow canvas for graph-editor-kit",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-style.mjs",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@xyflow/react": "^12.12.1",
+    "graph-editor-kit": "^0.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "graph-editor-kit": "file:../.."
+  }
+}

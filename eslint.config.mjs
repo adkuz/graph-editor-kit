@@ -51,7 +51,7 @@ export default [
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   },
   {
-    files: ["demo/app.jsx"],
+    files: ["demo/app.jsx", "packages/react-flow/src/**/*.tsx"],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks },
     rules: {
@@ -60,7 +60,7 @@ export default [
     },
   },
   {
-    files: ["eslint.config.mjs", "demo/build.mjs", "test/**/*.mjs"],
+    files: ["eslint.config.mjs", "demo/build.mjs", "packages/react-flow/scripts/**/*.mjs", "test/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
   {
