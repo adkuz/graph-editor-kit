@@ -1,0 +1,10 @@
+order :task name:"Заказ"
+pay :task name:"Оплата"
+e1: order -> pay :requires weight:1
+
+#@editor {"v":1,"rev":4}
+#@layout {"pos":{"order":[0,0],"pay":[240,0]},"path":{"e1":[[120,40]]}}
+#@event {"rev":1,"actor":"user","ops":[{"op":"node.add","id":"order","labels":["task"],"props":{"name":["Заказ"]}},{"op":"layout.setNodePosition","id":"order","pos":[0,0]}],"changes":[{"part":"node","id":"order","before":null,"after":"order :task name:\"Заказ\""},{"part":"pos","id":"order","before":null,"after":[0,0]}]}
+#@event {"rev":2,"actor":"user","ops":[{"op":"node.add","id":"pay","labels":["task"],"props":{"name":["Оплата"]}},{"op":"layout.setNodePosition","id":"pay","pos":[240,0]}],"changes":[{"part":"node","id":"pay","before":null,"after":"pay :task name:\"Оплата\""},{"part":"pos","id":"pay","before":null,"after":[240,0]}]}
+#@event {"rev":3,"actor":"agent","ops":[{"op":"edge.add","id":"e1","from":"order","to":"pay","labels":["requires"],"props":{"weight":[1]}}],"changes":[{"part":"edge","id":"e1","before":null,"after":"e1: order -> pay :requires weight:1"}]}
+#@event {"rev":4,"actor":"user","ops":[{"op":"layout.setEdgePath","id":"e1","via":[[120,40]]}],"changes":[{"part":"path","id":"e1","before":null,"after":[[120,40]]}]}
