@@ -3,7 +3,11 @@ export type Value = string | number | boolean;
 export type Entity = { id: string; labels: string[]; props: Record<string, Value[]>; from?: string; to?: string; dir?: '->' | '--' };
 export type GraphDocument = { graph: { nodes: Record<string, Entity>; edges: Record<string, Entity> }; layout: { pos: Record<string, number[]>; path: Record<string, number[][]> }; revision: number; events: any[] };
 export type Action = { actor: string; expectedRevision: number; ops: any[] };
-export type ActionResult = { ok: true; document: GraphDocument; revision: number } | { ok: false; error: string; revision: number; conflict?: boolean };
+export type ActionResult = { ok: true; document: GraphDocument; revision: number } | { ok: false; error: string; revision: number; conflict?: boolean; cancelled?: boolean };
+export type NodeDeletionRequest = { node: Entity; connectedEdges: Entity[] };
+export type ActionConfirmationOptions = {
+  confirmNodeDeletion?: (request: NodeDeletionRequest) => boolean | Promise<boolean>;
+};
 const own = (o: any, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 const obj = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -83,3 +87,49 @@ export function parseDocument(text:string):GraphDocument {
 export function serializeDocument(d:GraphDocument):string { const lines=[...Object.values(d.graph.nodes).map(e=>entityLine(e,'node')),...Object.values(d.graph.edges).map(e=>entityLine(e,'edge')),'','#@editor '+JSON.stringify({v:1,rev:d.revision}),'#@layout '+JSON.stringify(d.layout),...d.events.map(e=>'#@event '+JSON.stringify(e)),''];return lines.join('\n'); }
 export function readGraph(text:string):string {const d=parseDocument(text);return [...Object.values(d.graph.nodes).map(e=>entityLine(e,'node')),...Object.values(d.graph.edges).map(e=>entityLine(e,'edge'))].join('\n');}
 export function applyAction(document:GraphDocument, action:Action):ActionResult {if(action.expectedRevision!==document.revision)return {ok:false,error:'Конфликт ревизии',revision:document.revision,conflict:true};try{if(!ident(action.actor))fail('Пустой actor');const next=clone(document);applyOps(next,action.ops);const changes=difference(document,next);if(changes.length){next.revision++;next.events.push({rev:next.revision,actor:action.actor,ops:clone(action.ops),changes});}return {ok:true,document:next,revision:next.revision};}catch(e){return {ok:false,error:(e as Error).message,revision:document.revision};}}
+
+/** Validate first, ask the host about node deletions, then recheck the live document. */
+export async function applyActionWithConfirmation(
+  getDocument: () => GraphDocument,
+  action: Action,
+  options: ActionConfirmationOptions = {},
+): Promise<ActionResult> {
+  const original = getDocument();
+  const preview = applyAction(original, action);
+  const confirmNodeDeletion = options.confirmNodeDeletion;
+  if (!preview.ok || !confirmNodeDeletion) return preview;
+  let planned: Action;
+  try { planned = clone(action); }
+  catch (error) { return {ok:false, error:(error as Error).message, revision:original.revision}; }
+  const snapshotPreview = applyAction(original, planned);
+  if (!snapshotPreview.ok) return snapshotPreview;
+
+  // Reproduce the batch locally so callbacks see the actual node and incident
+  // edges immediately before each deletion, including earlier operations.
+  const working = clone(original);
+  for (const op of planned.ops) {
+    if (op.op === 'node.remove') {
+      const request: NodeDeletionRequest = {
+        node: clone(working.graph.nodes[op.id]),
+        connectedEdges: clone(Object.values(working.graph.edges).filter(edge => edge.from === op.id || edge.to === op.id)),
+      };
+      let approved: boolean;
+      try { approved = await confirmNodeDeletion(request); }
+      catch (error) {
+        const current = getDocument();
+        return {ok:false, error:`Ошибка подтверждения: ${(error as Error)?.message ?? String(error)}`, revision:current.revision};
+      }
+      const current = getDocument();
+      if (current !== original || current.revision !== planned.expectedRevision) {
+        return {ok:false, error:'Документ изменился во время подтверждения', revision:current.revision, conflict:true};
+      }
+      if (approved !== true) return {ok:false, error:'Действие отменено', revision:current.revision, cancelled:true};
+    }
+    applyOps(working, [op]);
+  }
+  const current = getDocument();
+  if (current !== original || current.revision !== planned.expectedRevision) {
+    return {ok:false, error:'Документ изменился во время подтверждения', revision:current.revision, conflict:true};
+  }
+  return applyAction(current, planned);
+}
