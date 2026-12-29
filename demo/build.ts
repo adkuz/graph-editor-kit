@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 await build({
   entryPoints: ["app.tsx"],
@@ -10,7 +10,8 @@ await build({
   jsx: "automatic",
   outfile: "dist/app.js",
 });
-const css = await readFile("dist/app.css", "utf8");
+await mkdir("assets", { recursive: true });
+await copyFile("dist/app.css", "assets/styles.css");
 
 const js = (await readFile("dist/app.js", "utf8")).replaceAll(
   "</script",
@@ -19,7 +20,5 @@ const js = (await readFile("dist/app.js", "utf8")).replaceAll(
 
 const template = await readFile("template.html", "utf8");
 
-const html = template
-  .replace("/* GRAPH_EDITOR_CSS */", () => css)
-  .replace("/* GRAPH_EDITOR_JS */", () => js);
+const html = template.replace("/* GRAPH_EDITOR_JS */", () => js);
 await writeFile("graph-demo.html", html);
