@@ -252,6 +252,9 @@ function App() {
     [generation, setGeneration] = useState(0);
   const [variant, setVariant] = useState("card"),
     [dashed, setDashed] = useState(false),
+    [sidebarOpen, setSidebarOpen] = useState(
+      () => window.matchMedia("(min-width: 701px)").matches,
+    ),
     [tab, setTab] = useState("pg"),
     [editor, setEditor] = useState<EditorState | null>(null);
   const canvasRef = useRef<GraphCanvasHandle>(null),
@@ -451,6 +454,15 @@ function App() {
           ◇
         </div>
         <h1>Редактор графа</h1>
+        <button
+          className="panel-toggle"
+          type="button"
+          aria-expanded={sidebarOpen}
+          aria-controls="graph-sidebar"
+          onClick={() => setSidebarOpen((open) => !open)}
+        >
+          {sidebarOpen ? "Скрыть панель" : "Показать панель"}
+        </button>
         <label className="open">
           Открыть .pg
           <input type="file" accept=".pg,text/plain" onChange={open} />
@@ -465,40 +477,92 @@ function App() {
         </div>
       )}
       <section className="workspace">
-        <div className="toolbar">
-          <strong>{filename}</strong>
-          <button className="add-node" type="button" onClick={() => editNode()}>
-            + Добавить узел
-          </button>
-          <label>
-            Узлы{" "}
-            <select
-              value={variant}
-              onChange={(e) => setVariant(e.target.value)}
+        <aside
+          id="graph-sidebar"
+          aria-label="Панель графа"
+          hidden={!sidebarOpen}
+        >
+          <div className="document-info">
+            <strong>{filename}</strong>
+            <span>Ревизия {doc.revision}</span>
+          </div>
+          <div className="toolbar">
+            <button
+              className="add-node"
+              type="button"
+              onClick={() => editNode()}
             >
-              <option value="card">Карточки</option>
-              <option value="compact">Компактные</option>
-            </select>
-          </label>
-          <label className="confirmation-setting">
-            <input
-              type="checkbox"
-              checked={confirmDeletion}
-              onChange={changeConfirmationSetting}
-            />{" "}
-            Подтверждать удаление
-          </label>
-          <label>
-            Связи{" "}
-            <select
-              value={String(dashed)}
-              onChange={(e) => setDashed(e.target.value === "true")}
-            >
-              <option value="false">Сплошные</option>
-              <option value="true">Пунктирные</option>
-            </select>
-          </label>
-        </div>
+              + Добавить узел
+            </button>
+            <label>
+              Узлы{" "}
+              <select
+                value={variant}
+                onChange={(e) => setVariant(e.target.value)}
+              >
+                <option value="card">Карточки</option>
+                <option value="compact">Компактные</option>
+              </select>
+            </label>
+            <label className="confirmation-setting">
+              <input
+                type="checkbox"
+                checked={confirmDeletion}
+                onChange={changeConfirmationSetting}
+              />{" "}
+              Подтверждать удаление
+            </label>
+            <label>
+              Связи{" "}
+              <select
+                value={String(dashed)}
+                onChange={(e) => setDashed(e.target.value === "true")}
+              >
+                <option value="false">Сплошные</option>
+                <option value="true">Пунктирные</option>
+              </select>
+            </label>
+          </div>
+          <div className="hint">
+            Выберите карточку для изменения или перетащите её. Точку на линии
+            можно перемещать.
+          </div>
+          <section className="inspector">
+            <nav>
+              {[
+                ["pg", "Граф для агента"],
+                ["layout", "Раскладка"],
+                ["history", "История"],
+              ].map(([id, name]) => (
+                <button
+                  key={id}
+                  aria-pressed={tab === id}
+                  onClick={() => setTab(id)}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+            {tab === "pg" ? (
+              <pre>{readGraph(serializeDocument(doc))}</pre>
+            ) : tab === "layout" ? (
+              <pre>{JSON.stringify(doc.layout, null, 2)}</pre>
+            ) : tab === "history" ? (
+              <ol reversed>
+                {[...doc.events].reverse().map((e) => (
+                  <li key={e.rev}>
+                    <b>#{e.rev}</b>{" "}
+                    {e.ops
+                      .map(
+                        (o: { op: string; id: string }) => o.op + " · " + o.id,
+                      )
+                      .join(" / ")}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </section>
+        </aside>
         <div className="stage">
           <GraphCanvas
             key={generation}
@@ -512,44 +576,6 @@ function App() {
             onSelectNode={editNode}
           />
         </div>
-        <div className="hint">
-          Выберите карточку для изменения или перетащите её. Точку на линии
-          можно перемещать.
-        </div>
-      </section>
-      <section className="inspector">
-        <nav>
-          {[
-            ["pg", "Граф для агента"],
-            ["layout", "Раскладка"],
-            ["history", "История"],
-          ].map(([id, name]) => (
-            <button
-              key={id}
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-            >
-              {name}
-            </button>
-          ))}
-          <span>Ревизия {doc.revision}</span>
-        </nav>
-        {tab === "pg" ? (
-          <pre>{readGraph(serializeDocument(doc))}</pre>
-        ) : tab === "layout" ? (
-          <pre>{JSON.stringify(doc.layout, null, 2)}</pre>
-        ) : tab === "history" ? (
-          <ol reversed>
-            {[...doc.events].reverse().map((e) => (
-              <li key={e.rev}>
-                <b>#{e.rev}</b>{" "}
-                {e.ops
-                  .map((o: { op: string; id: string }) => o.op + " · " + o.id)
-                  .join(" / ")}
-              </li>
-            ))}
-          </ol>
-        ) : null}
       </section>
       {editor && (
         <NodeDialog
