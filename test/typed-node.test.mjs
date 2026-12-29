@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   addNodeOps,
+  createNode,
+  updateNode,
   applyAction,
   parseDocument,
   readNode,
@@ -132,5 +134,38 @@ test("invalid payloads and codec failures identify the affected node", () => {
   assert.throws(
     () => updateNodeDataOp("pay", { toPGString: () => 7 }),
     /pay.*строку/,
+  );
+});
+
+test("node factories and updaters support immediate and deferred host input", async () => {
+  const seed = { id: "review", position: [100, 20], data: new Note("draft") };
+  const added = await createNode(() => seed);
+  const edited = await updateNode(
+    added,
+    async (current) => new Note(current.text + "!"),
+  );
+  assert.deepEqual(edited, { ...seed, data: new Note("draft!") });
+  assert.equal(seed.data.text, "draft");
+
+  const restored = apply(parseDocument(sample), addNodeOps(edited));
+  assert.deepEqual(readNode(restored, seed.id, Note), edited);
+  assert.deepEqual(await createNode(async () => seed), seed);
+  assert.deepEqual(await updateNode(seed, () => new Note("sync")), {
+    ...seed,
+    data: new Note("sync"),
+  });
+  assert.equal(await createNode(() => null), null);
+  assert.equal(await updateNode(seed, async () => null), null);
+  await assert.rejects(
+    createNode(() => {
+      throw new Error("offline");
+    }),
+    /offline/,
+  );
+  await assert.rejects(
+    updateNode(seed, async () => {
+      throw new Error("offline");
+    }),
+    /offline/,
   );
 });

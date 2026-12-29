@@ -18,11 +18,30 @@ export interface PgSerializable {
   toPGString(): string;
 }
 export type Position = readonly [x: number, y: number];
-export type Node<TData extends PgSerializable> = {
+export type Node<TData> = {
   readonly id: string;
   readonly position: Position | null;
   readonly data: TData;
 };
+type NodeInput<T> = T | null | Promise<T | null>;
+export type NodeFactory<TData> = () => NodeInput<Node<TData>>;
+export type NodeUpdater<TData> = (currentData: TData) => NodeInput<TData>;
+
+/** The host owns input collection. Returning null cancels the operation. */
+export async function createNode<TData>(
+  factory: NodeFactory<TData>,
+): Promise<Node<TData> | null> {
+  return factory();
+}
+
+export async function updateNode<TData>(
+  node: Node<TData>,
+  updater: NodeUpdater<TData>,
+): Promise<Node<TData> | null> {
+  const data = await updater(node.data);
+  return data === null ? null : { ...node, data };
+}
+
 export interface DataReader<TData extends PgSerializable> {
   fromPGString(text: string): TData;
   fromLegacyNode?(node: Pick<Entity, "id" | "labels" | "props">): TData;

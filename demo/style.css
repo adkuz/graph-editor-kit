@@ -216,8 +216,8 @@ select {
   margin: 0;
 }
 
-.node-form-heading p,
 .node-form small {
+  font-weight: 400;
   color: #526d60;
   font-size: 13px;
   margin: 3px 0 0;
@@ -261,10 +261,6 @@ select {
   resize: vertical;
 }
 
-.node-form small {
-  font-weight: 400;
-}
-
 .field-note {
   font-weight: 400;
   color: #647d70;
@@ -301,11 +297,6 @@ select {
   color: #922;
   background: #fff0ef;
   border-radius: 6px;
-}
-
-.empty-selection {
-  margin: 18px;
-  color: #526d60;
 }
 
 .confirmation-setting {
@@ -356,4 +347,118 @@ select {
 
 .dialog-actions button:hover {
   filter: brightness(0.95);
+}
+
+.node-dialog {
+  width: min(660px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid #b4c8bd;
+  border-radius: 14px;
+  color: #19362f;
+  box-shadow: 0 16px 56px #122d2666;
+}
+
+.node-dialog::backdrop {
+  background: #102c2499;
+}
+
+.shape-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.shape-picker legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.shape-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 5px;
+  max-height: 170px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #cfdbd4;
+  border-radius: 8px;
+}
+
+.node-form .shape-option {
+  position: relative;
+  align-content: start;
+  justify-items: center;
+  padding: 6px 3px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.shape-option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.shape-option:hover,
+.shape-option:has(:checked) {
+  background: #e6f3ea;
+  border-color: #51977a;
+}
+
+.shape-option:focus-within {
+  outline: 2px solid #00796c;
+  outline-offset: -2px;
+}
+
+.shape-symbol {
+  display: block;
+  fill: #e1f1e5;
+  stroke: #316c56;
+  stroke-width: 2.4;
+}
+
+.shape-option .shape-symbol {
+  width: 52px;
+  height: 32px;
+}
+
+.diagram-node {
+  width: 140px;
+  color: #193f33;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.diagram-symbol {
+  position: relative;
+  width: 100px;
+  margin: auto;
+}
+
+.diagram-node strong,
+.diagram-node small {
+  display: block;
+}
+
+.diagram-node small {
+  color: #526d60;
+  font: 12px monospace;
+}
+
+.diagram-compact .diagram-symbol {
+  width: 68px;
+}
+
+.react-flow__node.selected .diagram-symbol .shape-symbol {
+  stroke: #00796c;
+  stroke-width: 4;
 }

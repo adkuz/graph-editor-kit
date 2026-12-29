@@ -1,3 +1,5 @@
+import { nodeShape } from "./shapes.mjs";
+
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 export function nextNodeId(nodes) {
@@ -7,19 +9,22 @@ export function nextNodeId(nodes) {
 }
 
 export function nodeFormValues(node, nodes) {
+  const shape = nodeShape(node?.props);
   const properties = Object.fromEntries(
-    Object.entries(node?.props ?? {}).filter(([key]) => key !== "name"),
+    Object.entries(node?.props ?? {}).filter(
+      ([key]) => key !== "name" && !(shape && key === "diagramShape"),
+    ),
   );
   return {
     id: node?.id ?? nextNodeId(nodes),
     name: node && own(node.props, "name") ? String(node.props.name[0]) : "",
+    shape,
     labelsText: JSON.stringify(node?.labels ?? ["task"]),
     propertiesText: JSON.stringify(properties, null, 2),
   };
 }
 
-// Translate a complete form into one action; the core validates the resulting values.
-export function nodeFormCommands(node, values, position) {
+export function nodeFormData(node, values) {
   if (!values.id.length) throw new Error("Укажите ID узла.");
   let labels, properties;
   try {
@@ -58,19 +63,45 @@ export function nodeFormCommands(node, values, position) {
   } else if (values.name !== "") {
     properties.name = [values.name];
   }
-  if (!node)
+  if (values.shape) {
+    if (own(properties, "diagramShape"))
+      throw new Error(
+        "Для выбора фигуры удалите diagramShape из других свойств.",
+      );
+    properties.diagramShape = [values.shape];
+  }
+  for (const [key, list] of Object.entries(properties)) {
+    if (
+      !key ||
+      !Array.isArray(list) ||
+      !list.length ||
+      !list.every(
+        (value) =>
+          typeof value === "string" ||
+          typeof value === "boolean" ||
+          Number.isFinite(value),
+      )
+    )
+      throw new Error("Некорректное свойство " + key);
+  }
+  return { labels, props: properties };
+}
+
+export function nodeCommands(previous, { id, data, position }) {
+  const { labels, props } = data;
+  if (!previous)
     return [
-      { op: "node.add", id: values.id, labels, props: properties },
-      { op: "layout.setNodePosition", id: values.id, pos: position },
+      { op: "node.add", id, labels, props },
+      { op: "layout.setNodePosition", id, pos: position },
     ];
   return [
     {
       op: "node.update",
-      id: node.id,
-      set: properties,
-      unset: Object.keys(node.props).filter((key) => !own(properties, key)),
-      addLabels: labels.filter((label) => !node.labels.includes(label)),
-      dropLabels: node.labels.filter((label) => !labels.includes(label)),
+      id,
+      set: props,
+      unset: Object.keys(previous.props).filter((key) => !own(props, key)),
+      addLabels: labels.filter((label) => !previous.labels.includes(label)),
+      dropLabels: previous.labels.filter((label) => !labels.includes(label)),
     },
   ];
 }

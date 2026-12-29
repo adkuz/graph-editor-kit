@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { parseDocument, applyAction, serializeDocument } from "graph-editor-kit";
+import { Handle, Position } from "@xyflow/react";
 import { GraphCanvas } from "@graph-editor-kit/react-flow";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -77,7 +78,11 @@ test("dragging a bend emits one completed path action; cancellation emits nothin
 });
 
 test("custom components are registered and receive the complete graph entity",async()=>{
- const CustomNode=({data})=>createElement("span",null,`custom:${data.entity.id}`);
+ const CustomNode=({data})=>createElement("span",null,
+   createElement(Handle,{type:"target",position:Position.Left}),
+   `custom:${data.entity.id}`,
+   createElement(Handle,{type:"source",position:Position.Right}),
+ );
  const CustomEdge=({data})=>createElement("text",{"data-testid":"custom-edge"},`edge:${data.entity.id}`);
  await renderCanvas({nodeVariant:"custom",nodeTypes:{custom:CustomNode},edgeType:"custom",edgeTypes:{custom:CustomEdge}});
  assert.ok(screen.getByText("custom:pay"));await waitFor(()=>assert.equal(screen.getByTestId("custom-edge").textContent,"edge:e1"));
