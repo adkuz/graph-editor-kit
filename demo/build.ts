@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 
 await build({
-  entryPoints: ["app.jsx"],
+  entryPoints: ["app.tsx"],
   bundle: true,
   minify: true,
   legalComments: "inline",

@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "paths": {
+      "graph-editor-kit": ["./src/index.ts"],
+      "@graph-editor-kit/react-flow": ["./packages/react-flow/src/index.tsx"]
+    }
+  },
+  "include": [
+    "src",
+    "packages/react-flow/src",
+    "packages/react-flow/scripts",
+    "demo/*.ts",
+    "demo/*.tsx",
+    "test",
+    "eslint.config.ts"
+  ]
+}

@@ -47,11 +47,11 @@ export default [
   },
   ...tseslint.configs.recommended,
   {
-    files: ["**/*.{js,mjs,jsx,ts,tsx}"],
+    files: ["**/*.{ts,tsx}"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   },
   {
-    files: ["demo/app.jsx", "packages/react-flow/src/**/*.tsx"],
+    files: ["demo/**/*.tsx", "packages/react-flow/src/**/*.tsx"],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks },
     rules: {
@@ -60,7 +60,12 @@ export default [
     },
   },
   {
-    files: ["eslint.config.mjs", "demo/build.mjs", "packages/react-flow/scripts/**/*.mjs", "test/**/*.mjs"],
+    files: [
+      "eslint.config.ts",
+      "demo/build.ts",
+      "packages/react-flow/scripts/**/*.ts",
+      "test/**/*.ts",
+    ],
     languageOptions: { globals: globals.node },
   },
   {

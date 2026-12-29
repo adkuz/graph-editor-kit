@@ -1,3 +1,4 @@
+import type { Action, GraphDocument } from "graph-editor-kit";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import {
   serializeDocument,
   readGraph,
   applyAction,
-} from "../dist/index.js";
+} from "graph-editor-kit";
 const sample = readFileSync(
   new URL("../demo/graph.pg", import.meta.url),
   "utf8",
@@ -14,8 +15,11 @@ const sample = readFileSync(
 
 const doc = () => parseDocument(sample);
 
-const run = (d, ops, expectedRevision = d.revision) =>
-  applyAction(d, { actor: "user", expectedRevision, ops });
+const run = (
+  d: GraphDocument,
+  ops: Action["ops"],
+  expectedRevision = d.revision,
+) => applyAction(d, { actor: "user", expectedRevision, ops });
 
 test("example opens and logical projection excludes metadata", () => {
   const d = doc();
@@ -50,6 +54,7 @@ test("move produces one revision, round trips, conflicts and no-ops", () => {
   const noop = run(d, [
     { op: "layout.setNodePosition", id: "pay", pos: [300, 80] },
   ]);
+  assert.equal(noop.ok, true);
   assert.equal(noop.revision, 5);
   assert.equal(noop.document.events.length, 5);
 });
@@ -152,7 +157,8 @@ test("all historical operations, metadata, Unicode and unusual identifiers survi
   }
   assert.equal(Object.keys(d.graph.edges).length, 0);
   assert.equal(
-    d.events.at(-1).changes.filter((c) => c.part === "edge").length,
+    d.events.at(-1).changes.filter((c: { part: string }) => c.part === "edge")
+      .length,
     2,
   );
 });
@@ -161,16 +167,19 @@ test("accepts recorded undo and redo and rejects forged undo", () => {
   const moved = run(d, [
     { op: "layout.setNodePosition", id: "pay", pos: [300, 80] },
   ]);
+  assert.equal(moved.ok, true);
   d = moved.document;
   const undone = run(d, [
     { op: "layout.setNodePosition", id: "pay", pos: [240, 0] },
   ]);
+  assert.equal(undone.ok, true);
   d = undone.document;
   d.events.at(-1).undoOf = 5;
   assert.equal(parseDocument(serializeDocument(d)).revision, 6);
   const redone = run(d, [
     { op: "layout.setNodePosition", id: "pay", pos: [300, 80] },
   ]);
+  assert.equal(redone.ok, true);
   d = redone.document;
   d.events.at(-1).redoOf = 6;
   assert.equal(parseDocument(serializeDocument(d)).revision, 7);

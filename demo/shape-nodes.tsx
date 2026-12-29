@@ -1,13 +1,16 @@
+import type { ChangeEventHandler } from "react";
+import type { Node, NodeProps } from "@xyflow/react";
+import type { GraphNodeData } from "@graph-editor-kit/react-flow";
 import { Handle, Position } from "@xyflow/react";
 import { CompactTask, TaskCard } from "@graph-editor-kit/react-flow";
-import { nodeShape, shapes } from "./shapes.mjs";
+import { nodeShape, shapes } from "./shapes.ts";
 
 const shapeOptions = [
   ["", "Авто", "M14 8H106V64H14Z M24 24H49 M24 36H87"],
   ...shapes,
 ];
 
-function ShapeSymbol({ path }) {
+function ShapeSymbol({ path }: { path: string }) {
   return (
     <svg className="shape-symbol" viewBox="0 0 120 72" aria-hidden="true">
       <path d={path} strokeLinejoin="round" strokeLinecap="round" />
@@ -15,7 +18,13 @@ function ShapeSymbol({ path }) {
   );
 }
 
-export function ShapePicker({ value, onChange }) {
+export function ShapePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: ChangeEventHandler<HTMLInputElement>;
+}) {
   return (
     <fieldset className="shape-picker">
       <legend>Фигура · {shapeOptions.find(([id]) => id === value)?.[1]}</legend>
@@ -38,7 +47,8 @@ export function ShapePicker({ value, onChange }) {
   );
 }
 
-function DiagramNode({ type, ...props }) {
+function DiagramNode(props: NodeProps<Node<GraphNodeData>>) {
+  const { type } = props;
   const { entity, name } = props.data;
   const currentShape = nodeShape(entity.props);
   const shape = shapes.find(([id]) => id === currentShape);
