@@ -5,17 +5,27 @@ import "@graph-editor-kit/react-flow/style.css";
 import "./style.css";
 import sample from "./graph.pg";
 import {
+  createNode,
+  updateNode,
   parseDocument,
   serializeDocument,
   readGraph,
   applyAction,
   applyActionWithConfirmation,
 } from "graph-editor-kit";
-import { nodeFormValues, nodeFormCommands } from "./node-actions.mjs";
+import { demoNodeTypes, ShapePicker } from "./shape-nodes.jsx";
+import { nodeFormValues, nodeFormData, nodeCommands } from "./node-actions.mjs";
 
-function NodeForm({ node, nodes, onSubmit, onCancel, onDelete }) {
+function NodeDialog({ node, nodes, position, onResolve, onDelete }) {
   const [values, setValues] = useState(() => nodeFormValues(node, nodes)),
     [formError, setFormError] = useState("");
+
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
 
   const change = (key) => (event) =>
     setValues((old) => ({ ...old, [key]: event.target.value }));
@@ -24,95 +34,106 @@ function NodeForm({ node, nodes, onSubmit, onCancel, onDelete }) {
     event.preventDefault();
     setFormError("");
     try {
-      onSubmit(node, values);
+      const data = nodeFormData(node, values);
+      if (!node && Object.hasOwn(nodes, values.id))
+        throw new Error("Узел с таким ID уже существует.");
+      onResolve({ id: values.id, position, data });
     } catch (error) {
       setFormError(error.message);
     }
   }
 
   return (
-    <form className="node-form" onSubmit={submit}>
-      <div className="node-form-heading">
-        <div>
-          <h2>{node ? "Изменить узел" : "Новый узел"}</h2>
-          <p>
-            {node
-              ? "ID сохраняется при изменении узла."
-              : "Создание узла и его позиции — одно действие."}
-          </p>
+    <dialog
+      ref={dialog}
+      className="node-dialog"
+      aria-labelledby="node-dialog-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onResolve(null);
+      }}
+    >
+      <form className="node-form" onSubmit={submit}>
+        <div className="node-form-heading">
+          <h2 id="node-dialog-title">
+            {node ? "Изменить узел" : "Новый узел"}
+          </h2>
         </div>
-      </div>
-      {formError && (
-        <div role="alert" className="form-error">
-          {formError}
+        {formError && (
+          <div role="alert" className="form-error">
+            {formError}
+          </div>
+        )}
+        <div className="node-fields">
+          <label>
+            ID
+            <input
+              value={values.id}
+              onChange={change("id")}
+              readOnly={!!node}
+              required
+              aria-describedby="node-id-help"
+            />
+            <small id="node-id-help">
+              {node
+                ? "Постоянный идентификатор"
+                : "Уникальный идентификатор узла"}
+            </small>
+          </label>
+          <label>
+            Название
+            <input
+              value={values.name}
+              onChange={change("name")}
+              placeholder="Например, Проверка"
+            />
+            <small>
+              Отображается на карточке; пустое поле удаляет название.
+            </small>
+          </label>
         </div>
-      )}
-      <div className="node-fields">
+        <ShapePicker value={values.shape} onChange={change("shape")} />
         <label>
-          ID
+          Метки <span className="field-note">JSON-массив строк</span>
           <input
-            value={values.id}
-            onChange={change("id")}
-            readOnly={!!node}
-            required
-            aria-describedby="node-id-help"
+            value={values.labelsText}
+            onChange={change("labelsText")}
+            spellCheck={false}
           />
-          <small id="node-id-help">
-            {node
-              ? "Постоянный идентификатор"
-              : "Уникальный идентификатор узла"}
+          <small>Например: ["task", "review"]</small>
+        </label>
+        <label>
+          Другие свойства <span className="field-note">JSON-объект</span>
+          <textarea
+            value={values.propertiesText}
+            onChange={change("propertiesText")}
+            rows={4}
+            spellCheck={false}
+          />
+          <small>
+            Каждое свойство — непустой массив значений, например{" "}
+            {`{"weight":[1], "tags":["заказ"]}`}. Название задаётся выше.
           </small>
         </label>
-        <label>
-          Название
-          <input
-            value={values.name}
-            onChange={change("name")}
-            placeholder="Например, Проверка"
-          />
-          <small>Отображается на карточке; пустое поле удаляет название.</small>
-        </label>
-      </div>
-      <label>
-        Метки <span className="field-note">JSON-массив строк</span>
-        <input
-          value={values.labelsText}
-          onChange={change("labelsText")}
-          spellCheck={false}
-        />
-        <small>Например: ["task", "review"]</small>
-      </label>
-      <label>
-        Другие свойства <span className="field-note">JSON-объект</span>
-        <textarea
-          value={values.propertiesText}
-          onChange={change("propertiesText")}
-          rows={4}
-          spellCheck={false}
-        />
-        <small>
-          Каждое свойство — непустой массив значений, например{" "}
-          {`{"weight":[1], "tags":["заказ"]}`}. Название задаётся выше.
-        </small>
-      </label>
-      <div className="form-actions">
-        <button className="primary" type="submit">
-          {node ? "Применить изменения" : "Создать узел"}
-        </button>
-        <button type="button" onClick={onCancel}>
-          Отмена
-        </button>
-        {node && (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => onDelete(node)}
-          >
-            Удалить узел
+        <div className="form-actions">
+          <button className="primary" type="submit">
+            {node ? "Применить изменения" : "Создать узел"}
           </button>
-        )}
-      </div>
-    </form>
+          <button type="button" onClick={() => onResolve(null)}>
+            Отмена
+          </button>
+          {node && (
+            <button
+              type="button"
+              className="danger"
+              onClick={() => onDelete(node)}
+            >
+              Удалить узел
+            </button>
+          )}
+        </div>
+      </form>
+    </dialog>
   );
 }
 
@@ -189,24 +210,22 @@ function App() {
   const [variant, setVariant] = useState("card"),
     [dashed, setDashed] = useState(false),
     [tab, setTab] = useState("pg"),
-    [selectedId, setSelectedId] = useState(null),
-    [creating, setCreating] = useState(false);
+    [editor, setEditor] = useState(null);
   const canvasRef = useRef(null),
     docRef = useRef(doc);
   const [confirmDeletion, setConfirmDeletion] = useState(
       readConfirmationSetting,
     ),
     [pendingDeletion, setPendingDeletion] = useState(null);
-  const selectedNode =
-    selectedId !== null &&
-    Object.prototype.hasOwnProperty.call(doc.graph.nodes, selectedId)
-      ? doc.graph.nodes[selectedId]
-      : null;
-  const action = useCallback((ops) => {
+  const action = useCallback((ops, expected = docRef.current) => {
     const current = docRef.current;
+    if (current !== expected) {
+      setError("Документ изменился во время редактирования узла.");
+      return;
+    }
     const result = applyAction(current, {
       actor: "user",
-      expectedRevision: current.revision,
+      expectedRevision: expected.revision,
       ops,
     });
     if (result.ok) {
@@ -216,25 +235,6 @@ function App() {
     } else setError(result.error);
     return result;
   }, []);
-  const selectNode = useCallback((id) => {
-    setSelectedId(id);
-    setCreating(false);
-    setTab("node");
-  }, []);
-
-  function beginCreate() {
-    setSelectedId(null);
-    setCreating(true);
-    setTab("node");
-    setError("");
-  }
-
-  function cancelForm() {
-    setSelectedId(null);
-    setCreating(false);
-    setTab("pg");
-    setError("");
-  }
 
   function newPosition() {
     const [centerX, centerY] = canvasRef.current.getViewportCenter();
@@ -263,16 +263,44 @@ function App() {
     return [x, y];
   }
 
-  function submitNode(node, values) {
-    const position = node ? null : newPosition();
-    const commands = nodeFormCommands(node, values, position);
-    const result = action(commands);
-    if (!result.ok) throw new Error(result.error);
-    if (!node) {
-      setSelectedId(values.id);
-      setCreating(false);
-      canvasRef.current.centerOn(position);
+  async function editNode(id = null) {
+    const original = docRef.current;
+    const nodes = original.graph.nodes;
+    const previous = id === null ? null : nodes[id];
+    const position = previous
+      ? Object.hasOwn(original.layout.pos, id)
+        ? original.layout.pos[id]
+        : null
+      : newPosition();
+
+    function openEditor(node) {
+      return new Promise((resolve) =>
+        setEditor({ original, node, nodes, position, resolve }),
+      );
     }
+
+    try {
+      const next = previous
+        ? await updateNode(
+            {
+              id,
+              position,
+              data: { labels: previous.labels, props: previous.props },
+            },
+            async (data) => (await openEditor({ id, ...data }))?.data ?? null,
+          )
+        : await createNode(() => openEditor(null));
+      if (!next) return;
+      const result = action(nodeCommands(previous, next), original);
+      if (result?.ok && !previous) canvasRef.current.centerOn(next.position);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function resolveEditor(value) {
+    setEditor(null);
+    editor.resolve(value);
   }
 
   function changeConfirmationSetting(event) {
@@ -302,7 +330,12 @@ function App() {
   }
 
   async function deleteNode(node) {
-    const expected = docRef.current;
+    const expected = editor.original;
+    if (expected !== docRef.current) {
+      resolveEditor(null);
+      setError("Документ изменился во время редактирования узла.");
+      return;
+    }
     const result = await applyActionWithConfirmation(
       () => docRef.current,
       {
@@ -319,7 +352,8 @@ function App() {
       }
       docRef.current = result.document;
       setDoc(result.document);
-      cancelForm();
+      resolveEditor(null);
+      setError("");
     } else if (!result.cancelled) setError(result.error);
   }
 
@@ -333,8 +367,7 @@ function App() {
       setDoc(next);
       setFilename(file.name);
       setGeneration((n) => n + 1);
-      setSelectedId(null);
-      setCreating(false);
+      if (editor) resolveEditor(null);
       setTab("pg");
       setError("");
     } catch (err) {
@@ -376,7 +409,7 @@ function App() {
       <section className="workspace">
         <div className="toolbar">
           <strong>{filename}</strong>
-          <button className="add-node" type="button" onClick={beginCreate}>
+          <button className="add-node" type="button" onClick={() => editNode()}>
             + Добавить узел
           </button>
           <label>
@@ -417,7 +450,8 @@ function App() {
             nodeVariant={variant}
             dashed={dashed}
             onAction={action}
-            onSelectNode={selectNode}
+            nodeTypes={demoNodeTypes}
+            onSelectNode={editNode}
           />
         </div>
         <div className="hint">
@@ -428,7 +462,6 @@ function App() {
       <section className="inspector">
         <nav>
           {[
-            ["node", "Узел"],
             ["pg", "Граф для агента"],
             ["layout", "Раскладка"],
             ["history", "История"],
@@ -443,22 +476,6 @@ function App() {
           ))}
           <span>Ревизия {doc.revision}</span>
         </nav>
-        <div hidden={tab !== "node"}>
-          {creating || selectedNode ? (
-            <NodeForm
-              key={`${generation}:${creating ? "create:" : `edit:${selectedId}`}`}
-              node={creating ? null : selectedNode}
-              nodes={doc.graph.nodes}
-              onSubmit={submitNode}
-              onCancel={cancelForm}
-              onDelete={deleteNode}
-            />
-          ) : (
-            <p className="empty-selection">
-              Выберите узел на холсте или добавьте новый.
-            </p>
-          )}
-        </div>
         {tab === "pg" ? (
           <pre>{readGraph(serializeDocument(doc))}</pre>
         ) : tab === "layout" ? (
@@ -474,6 +491,13 @@ function App() {
           </ol>
         ) : null}
       </section>
+      {editor && (
+        <NodeDialog
+          {...editor}
+          onResolve={resolveEditor}
+          onDelete={deleteNode}
+        />
+      )}
       {pendingDeletion && (
         <DeleteNodeDialog
           request={pendingDeletion.request}

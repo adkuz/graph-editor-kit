@@ -6,7 +6,11 @@ import {
   serializeDocument,
   applyAction,
 } from "../dist/index.js";
-import { nodeFormValues, nodeFormCommands } from "../demo/node-actions.mjs";
+import {
+  nodeFormValues,
+  nodeFormData,
+  nodeCommands,
+} from "../demo/node-actions.mjs";
 const sample = readFileSync(
   new URL("../demo/graph.pg", import.meta.url),
   "utf8",
@@ -14,6 +18,14 @@ const sample = readFileSync(
 
 const act = (d, ops) =>
   applyAction(d, { actor: "user", expectedRevision: d.revision, ops });
+
+function nodeFormCommands(node, values, position) {
+  return nodeCommands(node, {
+    id: values.id,
+    position,
+    data: nodeFormData(node, values),
+  });
+}
 
 test("create form adds node and position as one action that survives reopening", () => {
   const original = parseDocument(sample),
@@ -125,9 +137,38 @@ test("invalid property values do not change the selected node", () => {
     node = d.graph.nodes.pay,
     values = nodeFormValues(node, d.graph.nodes);
   values.propertiesText = '{"empty":[]}';
-  const result = act(d, nodeFormCommands(node, values, null));
-  assert.equal(result.ok, false);
-  assert.match(result.error, /свойство/);
+  assert.throws(() => nodeFormData(node, values), /свойство/);
   assert.equal(d.revision, 4);
   assert.equal(d.graph.nodes.pay.props.name[0], "Оплата");
+});
+
+test("a shape edit round trips, can be reset, and preserves unrelated graph data", () => {
+  let document = parseDocument(sample);
+  const original = document;
+  for (const shape of ["database", "queue", ""]) {
+    const node = document.graph.nodes.pay;
+    const values = { ...nodeFormValues(node, document.graph.nodes), shape };
+    const result = act(document, nodeFormCommands(node, values, null));
+    assert.ok(result.ok, result.error);
+    assert.equal(result.revision, document.revision + 1);
+    document = parseDocument(serializeDocument(result.document));
+    assert.equal(
+      nodeFormValues(document.graph.nodes.pay, document.graph.nodes).shape,
+      shape,
+    );
+    assert.deepEqual(document.layout, original.layout);
+    assert.deepEqual(document.graph.edges, original.graph.edges);
+  }
+  assert.deepEqual(document.graph, original.graph);
+});
+
+test("unrecognized shape metadata stays editable and survives a form round trip", () => {
+  const node = {
+    id: "pay",
+    labels: [],
+    props: { diagramShape: ["external", 42] },
+  };
+  const values = nodeFormValues(node, {});
+  assert.equal(values.shape, "");
+  assert.deepEqual(nodeFormData(node, values).props, node.props);
 });
