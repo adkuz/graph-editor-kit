@@ -51,6 +51,8 @@ npm run build:demo
 - `applyAction(document, {actor, expectedRevision, ops})` возвращает `{ok: true, document, revision}` либо `{ok: false, error, revision, conflict?}`. Пачка атомарна, исходный документ не меняется, действие без изменений не создаёт ревизию. Интерфейс использует команды создания, изменения и удаления узлов и правки раскладки.
 - `applyActionWithConfirmation(getDocument, action, {confirmNodeDeletion})` дополнительно вызывает переданный хостом синхронный или асинхронный колбэк перед удалением каждого узла. Без колбэка подтверждение отключено; `applyAction` также не запрашивает его. Подробный контракт и пример — в [docs/core-api.md](docs/core-api.md).
 
+Для пользовательских блоков ядро экспортирует `Node<TData>` с ID, позицией и сериализуемыми данными. [Пример создания, чтения и изменения блока](docs/core-api.md#пользовательский-тип-данных-узла).
+
 Формат и границы профиля описаны в [docs/graph-format.md](docs/graph-format.md), целевые контракты — в [docs/core-api.md](docs/core-api.md). `demo/graph.pg` остаётся эталонным входом.
 
 ## Следующие этапы

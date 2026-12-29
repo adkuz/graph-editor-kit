@@ -26,6 +26,59 @@ const result = applyAction(documentAtRevision4, action);
 
 Ожидаемое состояние — ревизия 5, позиция pay равна [300,80]. В поле changes нового события значение before равно [240,0]. Повторный вызов с ожидаемой ревизией 4 против документа ревизии 5 получает конфликт. Для программного агента хост предоставляет номер ревизии рядом с логическим PG отдельным полем, чтобы агент мог передать expectedRevision без чтения журнала.
 
+### Пользовательский тип данных узла
+
+`Node<TData>` содержит постоянный `id`, позицию `position: Position | null` и данные `data: TData`. Координаты берутся из `layout.pos[id]`, а `null` включает автоматическое размещение. Тип данных реализует `PgSerializable` с методом `toPGString(): string`. Ядро помещает результат в одно строковое свойство PG `payload` и само экранирует строку. Формат содержимого выбирает приложение.
+
+```ts
+import {
+  addNodeOps,
+  applyAction,
+  readNode,
+  updateNodeDataOp,
+  type GraphDocument,
+  type Node,
+  type PgSerializable,
+} from "graph-editor-kit";
+
+class Note implements PgSerializable {
+  constructor(readonly text: string) {}
+
+  toPGString(): string {
+    return this.text;
+  }
+
+  static fromPGString(text: string): Note {
+    return new Note(text);
+  }
+}
+
+function addNote(document: GraphDocument) {
+  const note: Node<Note> = {
+    id: "review",
+    position: [300, 80],
+    data: new Note("Проверить оплату"),
+  };
+  const added = applyAction(document, {
+    actor: "user",
+    expectedRevision: document.revision,
+    ops: addNodeOps(note, ["note"]),
+  });
+  if (!added.ok) return added;
+
+  const saved = readNode(added.document, note.id, Note);
+  return applyAction(added.document, {
+    actor: "user",
+    expectedRevision: added.revision,
+    ops: [updateNodeDataOp(saved.id, new Note(saved.data.text + " сегодня"))],
+  });
+}
+```
+
+При чтении приложение выбирает `DataReader<TData>`, например по метке в `document.graph.nodes[id].labels`. Метод `fromPGString` проверяет содержимое и восстанавливает экземпляр. Для старых узлов без `payload` можно передать дополнительный метод `fromLegacyNode(node)`: он получает копию ID, меток и свойств, из которых может построить данные. Чтение сохраняет ревизию. Ошибки чтения и сериализации содержат ID узла.
+
+`addNodeOps` возвращает команды создания узла и, при заданной позиции, его размещения для одного действия. `updateNodeDataOp` заменяет только `payload`. Для перемещения используется прежняя команда `layout.setNodePosition`. После успешного действия полный PG возвращает `serializeDocument(result.document)`.
+
 ### Подтверждение удаления узла
 
 ```ts

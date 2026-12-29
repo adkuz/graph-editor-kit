@@ -14,6 +14,19 @@ export type GraphDocument = {
   revision: number;
   events: any[];
 };
+export interface PgSerializable {
+  toPGString(): string;
+}
+export type Position = readonly [x: number, y: number];
+export type Node<TData extends PgSerializable> = {
+  readonly id: string;
+  readonly position: Position | null;
+  readonly data: TData;
+};
+export interface DataReader<TData extends PgSerializable> {
+  fromPGString(text: string): TData;
+  fromLegacyNode?(node: Pick<Entity, "id" | "labels" | "props">): TData;
+}
 export type Action = { actor: string; expectedRevision: number; ops: any[] };
 export type ActionResult =
   | { ok: true; document: GraphDocument; revision: number }
@@ -695,6 +708,75 @@ export function readGraph(text: string): string {
     ...Object.values(d.graph.nodes).map((e) => entityLine(e, "node")),
     ...Object.values(d.graph.edges).map((e) => entityLine(e, "edge")),
   ].join("\n");
+}
+
+export function readNode<TData extends PgSerializable>(
+  document: GraphDocument,
+  id: string,
+  reader: DataReader<TData>,
+): Node<TData> {
+  if (!own(document.graph.nodes, id)) fail("Не найден узел " + id);
+  const entity = document.graph.nodes[id];
+  const pos = own(document.layout.pos, id) ? document.layout.pos[id] : null;
+  try {
+    let data: TData;
+    if (own(entity.props, "payload")) {
+      const payload = entity.props.payload;
+      if (payload.length !== 1 || typeof payload[0] !== "string")
+        return fail("Свойство payload должно содержать одну строку");
+      data = reader.fromPGString(payload[0]);
+    } else {
+      if (!reader.fromLegacyNode) return fail("Отсутствует свойство payload");
+      data = reader.fromLegacyNode(clone(entity));
+    }
+    if (typeof data?.toPGString !== "function")
+      return fail("У данных отсутствует метод toPGString");
+    return { id, position: pos && [pos[0], pos[1]], data };
+  } catch (error) {
+    throw new Error(
+      `Узел ${id}: ${(error as Error)?.message ?? String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+function payloadProperty(id: string, data: PgSerializable) {
+  try {
+    const text = data.toPGString();
+    if (typeof text !== "string")
+      fail("Метод toPGString должен вернуть строку");
+    return { payload: [text] };
+  } catch (error) {
+    throw new Error(
+      `Узел ${id}: ${(error as Error)?.message ?? String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+/** Pass the returned operations together to applyAction. */
+export function addNodeOps<TData extends PgSerializable>(
+  node: Node<TData>,
+  labels: readonly string[] = [],
+) {
+  const add = {
+    op: "node.add",
+    id: node.id,
+    labels: [...labels],
+    props: payloadProperty(node.id, node.data),
+  };
+  if (node.position === null) return [add];
+  return [
+    add,
+    { op: "layout.setNodePosition", id: node.id, pos: [...node.position] },
+  ];
+}
+
+export function updateNodeDataOp<TData extends PgSerializable>(
+  id: string,
+  data: TData,
+) {
+  return { op: "node.update", id, set: payloadProperty(id, data) };
 }
 
 export function applyAction(
