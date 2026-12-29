@@ -480,7 +480,7 @@ function App() {
         <aside
           id="graph-sidebar"
           aria-label="Панель графа"
-          hidden={!sidebarOpen}
+          inert={!sidebarOpen}
         >
           <div className="document-info">
             <strong>{filename}</strong>
