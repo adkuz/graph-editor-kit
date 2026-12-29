@@ -1,3 +1,4 @@
+import type { NodeDeletionRequest, Value } from "graph-editor-kit";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import {
   serializeDocument,
   applyAction,
   applyActionWithConfirmation,
-} from "../dist/index.js";
+} from "graph-editor-kit";
 const sample = readFileSync(
   new URL("../demo/graph.pg", import.meta.url),
   "utf8",
@@ -24,13 +25,14 @@ test("confirmation is optional and a synchronous callback receives the node and 
   assert.equal(without.ok, true);
   assert.equal(without.revision, 5);
   assert.equal(Object.hasOwn(without.document.graph.edges, "e1"), false);
-  let request;
+  let request: NodeDeletionRequest | undefined;
   const confirmed = await applyActionWithConfirmation(() => doc, remove(), {
     confirmNodeDeletion: (info) => {
       request = info;
       return true;
     },
   });
+  assert.ok(request);
   assert.equal(request.node.id, "pay");
   assert.deepEqual(
     request.connectedEdges.map((edge) => edge.id),
@@ -103,6 +105,7 @@ test("invalid action and stale expected revision never open a confirmation", asy
     remove("pay", 3),
     options,
   );
+  assert.equal(conflict.ok, false);
   assert.equal(conflict.conflict, true);
   assert.equal(conflict.revision, 4);
   assert.equal(count, 0);
@@ -110,21 +113,23 @@ test("invalid action and stale expected revision never open a confirmation", asy
 
 test("an updated or replaced document conflicts while a confirmation is open", async () => {
   let current = parseDocument(sample),
-    finish;
+    finish!: (approved: boolean) => void;
 
   const confirmNodeDeletion = () =>
-    new Promise((resolve) => {
+    new Promise<boolean>((resolve) => {
       finish = resolve;
     });
 
   let pending = applyActionWithConfirmation(() => current, remove(), {
     confirmNodeDeletion,
   });
-  current = applyAction(current, {
+  const moved = applyAction(current, {
     actor: "user",
     expectedRevision: 4,
     ops: [{ op: "layout.setNodePosition", id: "order", pos: [10, 20] }],
-  }).document;
+  });
+  assert.equal(moved.ok, true);
+  current = moved.document;
   finish(true);
   let result = await pending;
   assert.equal(result.ok, false);
@@ -138,6 +143,7 @@ test("an updated or replaced document conflicts while a confirmation is open", a
   current = parseDocument(sample);
   finish(true);
   result = await pending;
+  assert.equal(result.ok, false);
   assert.equal(result.conflict, true);
   assert.equal(result.revision, 4);
   assert.ok(current.graph.nodes.pay);
@@ -145,7 +151,7 @@ test("an updated or replaced document conflicts while a confirmation is open", a
 
 test("multiple deletion prompts reflect earlier commands and cancellation is atomic", async () => {
   const doc = parseDocument(sample),
-    seen = [];
+    seen: [Value, number][] = [];
   const action = {
     actor: "user",
     expectedRevision: 4,
@@ -161,6 +167,7 @@ test("multiple deletion prompts reflect earlier commands and cancellation is ato
       return seen.length === 1;
     },
   });
+  assert.equal(result.ok, false);
   assert.deepEqual(seen, [
     ["Платёж", 1],
     ["Заказ", 0],
@@ -173,12 +180,12 @@ test("multiple deletion prompts reflect earlier commands and cancellation is ato
 test("callback errors and changes to callback input or original action cannot apply unapproved operations", async () => {
   const doc = parseDocument(sample),
     action = remove();
-  let finish;
+  let finish!: (approved: boolean) => void;
   const pending = applyActionWithConfirmation(() => doc, action, {
     confirmNodeDeletion: (request) => {
       request.node.id = "order";
       action.ops[0].id = "order";
-      return new Promise((resolve) => {
+      return new Promise<boolean>((resolve) => {
         finish = resolve;
       });
     },

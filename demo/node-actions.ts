@@ -1,14 +1,20 @@
-import { nodeShape } from "./shapes.mjs";
+import type { Entity, Node } from "graph-editor-kit";
+import { nodeShape } from "./shapes.ts";
 
-const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+export type NodeData = Pick<Entity, "labels" | "props">;
+export type FormValues = ReturnType<typeof nodeFormValues>;
+type Nodes = Record<string, Entity>;
 
-export function nextNodeId(nodes) {
+const own = (object: object, key: string) =>
+  Object.prototype.hasOwnProperty.call(object, key);
+
+export function nextNodeId(nodes: Nodes) {
   let number = 1;
   while (own(nodes, `node${number}`)) number++;
   return `node${number}`;
 }
 
-export function nodeFormValues(node, nodes) {
+export function nodeFormValues(node: Entity | null, nodes: Nodes) {
   const shape = nodeShape(node?.props);
   const properties = Object.fromEntries(
     Object.entries(node?.props ?? {}).filter(
@@ -24,9 +30,37 @@ export function nodeFormValues(node, nodes) {
   };
 }
 
-export function nodeFormData(node, values) {
+function assertProperties(
+  properties: unknown,
+): asserts properties is Entity["props"] {
+  if (
+    !properties ||
+    typeof properties !== "object" ||
+    Array.isArray(properties)
+  )
+    throw new Error("Свойства должны быть JSON-объектом.");
+  for (const [key, list] of Object.entries(properties)) {
+    if (
+      !key ||
+      !Array.isArray(list) ||
+      !list.length ||
+      !list.every(
+        (value) =>
+          typeof value === "string" ||
+          typeof value === "boolean" ||
+          Number.isFinite(value),
+      )
+    )
+      throw new Error("Некорректное свойство " + key);
+  }
+}
+
+export function nodeFormData(
+  node: Entity | null,
+  values: FormValues,
+): NodeData {
   if (!values.id.length) throw new Error("Укажите ID узла.");
-  let labels, properties;
+  let labels: unknown, properties: unknown;
   try {
     labels = JSON.parse(values.labelsText);
   } catch {
@@ -44,12 +78,7 @@ export function nodeFormData(node, values) {
   } catch {
     throw new Error("Свойства должны быть JSON-объектом.");
   }
-  if (
-    !properties ||
-    typeof properties !== "object" ||
-    Array.isArray(properties)
-  )
-    throw new Error("Свойства должны быть JSON-объектом.");
+  assertProperties(properties);
   if (own(properties, "name"))
     throw new Error(
       "Название укажите в отдельном поле, без свойства name в JSON.",
@@ -70,24 +99,13 @@ export function nodeFormData(node, values) {
       );
     properties.diagramShape = [values.shape];
   }
-  for (const [key, list] of Object.entries(properties)) {
-    if (
-      !key ||
-      !Array.isArray(list) ||
-      !list.length ||
-      !list.every(
-        (value) =>
-          typeof value === "string" ||
-          typeof value === "boolean" ||
-          Number.isFinite(value),
-      )
-    )
-      throw new Error("Некорректное свойство " + key);
-  }
   return { labels, props: properties };
 }
 
-export function nodeCommands(previous, { id, data, position }) {
+export function nodeCommands(
+  previous: Entity | null,
+  { id, data, position }: Node<NodeData>,
+) {
   const { labels, props } = data;
   if (!previous)
     return [

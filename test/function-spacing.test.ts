@@ -6,7 +6,7 @@ const paddingRule = "@stylistic/padding-line-between-statements";
 
 const extraLinesRule = "@stylistic/no-multiple-empty-lines";
 
-const overrideConfig = {
+const overrideConfig: ESLint.Options["overrideConfig"] = {
   rules: {
     "no-unused-vars": "off",
     "@typescript-eslint/no-unused-vars": "off",
@@ -45,6 +45,7 @@ for (const [description, source] of [
       filePath: "src/spacing-probe.ts",
     });
     assert.equal(fixed.messages.length, 0);
+    assert.ok(fixed.output);
     assert.match(fixed.output, /\n\s*\n/);
   });
 }

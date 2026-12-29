@@ -1,5 +1,7 @@
+import type { Entity } from "graph-editor-kit";
+
 // All symbols share a 120 × 72 view box, both in the picker and on the canvas.
-export const shapes = [
+export const shapes: [id: string, title: string, path: string][] = [
   ["process", "Процесс", "M6 6H114V66H6Z"],
   ["decision", "Решение", "M60 3 116 36 60 69 4 36Z"],
   [
@@ -104,7 +106,11 @@ export const shapes = [
 
 const shapeIds = new Set(shapes.map(([id]) => id));
 
-export function nodeShape(props) {
+export function nodeShape(props?: Entity["props"]) {
   const values = props?.diagramShape;
-  return values?.length === 1 && shapeIds.has(values[0]) ? values[0] : "";
+  return values?.length === 1 &&
+    typeof values[0] === "string" &&
+    shapeIds.has(values[0])
+    ? values[0]
+    : "";
 }

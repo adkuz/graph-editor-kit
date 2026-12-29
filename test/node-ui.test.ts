@@ -1,3 +1,5 @@
+import type { Action, Entity, GraphDocument, Position } from "graph-editor-kit";
+import type { FormValues } from "../demo/node-actions.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -5,21 +7,25 @@ import {
   parseDocument,
   serializeDocument,
   applyAction,
-} from "../dist/index.js";
+} from "graph-editor-kit";
 import {
   nodeFormValues,
   nodeFormData,
   nodeCommands,
-} from "../demo/node-actions.mjs";
+} from "../demo/node-actions.ts";
 const sample = readFileSync(
   new URL("../demo/graph.pg", import.meta.url),
   "utf8",
 );
 
-const act = (d, ops) =>
+const act = (d: GraphDocument, ops: Action["ops"]) =>
   applyAction(d, { actor: "user", expectedRevision: d.revision, ops });
 
-function nodeFormCommands(node, values, position) {
+function nodeFormCommands(
+  node: Entity | null,
+  values: FormValues,
+  position: Position | null,
+) {
   return nodeCommands(node, {
     id: values.id,
     position,
@@ -93,7 +99,9 @@ test("remove cascades through linked edge and layout in one event", () => {
   assert.equal(Object.hasOwn(restored.layout.pos, "pay"), false);
   assert.equal(Object.hasOwn(restored.layout.path, "e1"), false);
   assert.deepEqual(
-    new Set(restored.events.at(-1).changes.map((c) => c.part)),
+    new Set(
+      restored.events.at(-1).changes.map((c: { part: string }) => c.part),
+    ),
     new Set(["node", "edge", "pos", "path"]),
   );
 });
@@ -149,7 +157,7 @@ test("a shape edit round trips, can be reset, and preserves unrelated graph data
     const node = document.graph.nodes.pay;
     const values = { ...nodeFormValues(node, document.graph.nodes), shape };
     const result = act(document, nodeFormCommands(node, values, null));
-    assert.ok(result.ok, result.error);
+    assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.revision, document.revision + 1);
     document = parseDocument(serializeDocument(result.document));
     assert.equal(

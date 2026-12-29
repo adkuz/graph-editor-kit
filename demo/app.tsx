@@ -1,3 +1,14 @@
+import type { ChangeEvent, FormEvent } from "react";
+import type {
+  Action,
+  Entity,
+  GraphDocument,
+  Node,
+  NodeDeletionRequest,
+  Position,
+} from "graph-editor-kit";
+import type { GraphCanvasHandle, Point } from "@graph-editor-kit/react-flow";
+import type { NodeData, FormValues } from "./node-actions.ts";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { GraphCanvas } from "@graph-editor-kit/react-flow";
@@ -13,24 +24,49 @@ import {
   applyAction,
   applyActionWithConfirmation,
 } from "graph-editor-kit";
-import { demoNodeTypes, ShapePicker } from "./shape-nodes.jsx";
-import { nodeFormValues, nodeFormData, nodeCommands } from "./node-actions.mjs";
+import { demoNodeTypes, ShapePicker } from "./shape-nodes.tsx";
+import { nodeFormValues, nodeFormData, nodeCommands } from "./node-actions.ts";
 
-function NodeDialog({ node, nodes, position, onResolve, onDelete }) {
+type EditorValue = Node<NodeData> | null;
+type EditorState = {
+  original: GraphDocument;
+  node: Entity | null;
+  nodes: GraphDocument["graph"]["nodes"];
+  position: Position | null;
+  resolve: (value: EditorValue) => void;
+};
+type DeletionState = {
+  request: NodeDeletionRequest;
+  resolve: (approved: boolean) => void;
+};
+
+function NodeDialog({
+  node,
+  nodes,
+  position,
+  onResolve,
+  onDelete,
+}: Pick<EditorState, "node" | "nodes" | "position"> & {
+  onResolve: EditorState["resolve"];
+  onDelete: (node: Entity) => void;
+}) {
   const [values, setValues] = useState(() => nodeFormValues(node, nodes)),
     [formError, setFormError] = useState("");
 
-  const dialog = useRef(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
+    if (!element) return;
     element.showModal();
     return () => element.close();
   }, []);
 
-  const change = (key) => (event) =>
-    setValues((old) => ({ ...old, [key]: event.target.value }));
+  const change =
+    (key: keyof FormValues) =>
+    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValues((old) => ({ ...old, [key]: event.target.value }));
 
-  function submit(event) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
     try {
@@ -39,7 +75,7 @@ function NodeDialog({ node, nodes, position, onResolve, onDelete }) {
         throw new Error("Узел с таким ID уже существует.");
       onResolve({ id: values.id, position, data });
     } catch (error) {
-      setFormError(error.message);
+      setFormError(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -137,11 +173,18 @@ function NodeDialog({ node, nodes, position, onResolve, onDelete }) {
   );
 }
 
-function DeleteNodeDialog({ request, onResolve }) {
-  const dialog = useRef(null),
-    cancelButton = useRef(null);
+function DeleteNodeDialog({
+  request,
+  onResolve,
+}: {
+  request: NodeDeletionRequest;
+  onResolve: DeletionState["resolve"];
+}) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const element = dialog.current;
+    if (!element) return;
     element.showModal();
     cancelButton.current?.focus();
     return () => {
@@ -210,34 +253,39 @@ function App() {
   const [variant, setVariant] = useState("card"),
     [dashed, setDashed] = useState(false),
     [tab, setTab] = useState("pg"),
-    [editor, setEditor] = useState(null);
-  const canvasRef = useRef(null),
+    [editor, setEditor] = useState<EditorState | null>(null);
+  const canvasRef = useRef<GraphCanvasHandle>(null),
     docRef = useRef(doc);
   const [confirmDeletion, setConfirmDeletion] = useState(
       readConfirmationSetting,
     ),
-    [pendingDeletion, setPendingDeletion] = useState(null);
-  const action = useCallback((ops, expected = docRef.current) => {
-    const current = docRef.current;
-    if (current !== expected) {
-      setError("Документ изменился во время редактирования узла.");
-      return;
-    }
-    const result = applyAction(current, {
-      actor: "user",
-      expectedRevision: expected.revision,
-      ops,
-    });
-    if (result.ok) {
-      docRef.current = result.document;
-      setDoc(result.document);
-      setError("");
-    } else setError(result.error);
-    return result;
-  }, []);
+    [pendingDeletion, setPendingDeletion] = useState<DeletionState | null>(
+      null,
+    );
+  const action = useCallback(
+    (ops: Action["ops"], expected = docRef.current) => {
+      const current = docRef.current;
+      if (current !== expected) {
+        setError("Документ изменился во время редактирования узла.");
+        return;
+      }
+      const result = applyAction(current, {
+        actor: "user",
+        expectedRevision: expected.revision,
+        ops,
+      });
+      if (result.ok) {
+        docRef.current = result.document;
+        setDoc(result.document);
+        setError("");
+      } else setError(result.error);
+      return result;
+    },
+    [],
+  );
 
-  function newPosition() {
-    const [centerX, centerY] = canvasRef.current.getViewportCenter();
+  function newPosition(): Point {
+    const [centerX, centerY] = canvasRef.current?.getViewportCenter() ?? [0, 0];
     const existing = Object.values(doc.graph.nodes).map(
       (node, i) =>
         doc.layout.pos[node.id] ?? [(i % 4) * 240, Math.floor(i / 4) * 150],
@@ -263,18 +311,18 @@ function App() {
     return [x, y];
   }
 
-  async function editNode(id = null) {
+  async function editNode(id: string | null = null) {
     const original = docRef.current;
     const nodes = original.graph.nodes;
     const previous = id === null ? null : nodes[id];
     const position = previous
-      ? Object.hasOwn(original.layout.pos, id)
-        ? original.layout.pos[id]
+      ? Object.hasOwn(original.layout.pos, previous.id)
+        ? (original.layout.pos[previous.id] as Point)
         : null
       : newPosition();
 
-    function openEditor(node) {
-      return new Promise((resolve) =>
+    function openEditor(node: Entity | null) {
+      return new Promise<EditorValue>((resolve) =>
         setEditor({ original, node, nodes, position, resolve }),
       );
     }
@@ -283,27 +331,29 @@ function App() {
       const next = previous
         ? await updateNode(
             {
-              id,
+              id: previous.id,
               position,
               data: { labels: previous.labels, props: previous.props },
             },
-            async (data) => (await openEditor({ id, ...data }))?.data ?? null,
+            async (data) =>
+              (await openEditor({ id: previous.id, ...data }))?.data ?? null,
           )
         : await createNode(() => openEditor(null));
       if (!next) return;
       const result = action(nodeCommands(previous, next), original);
-      if (result?.ok && !previous) canvasRef.current.centerOn(next.position);
+      if (result?.ok && !previous && next.position)
+        canvasRef.current?.centerOn([...next.position]);
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : String(err));
     }
   }
 
-  function resolveEditor(value) {
+  function resolveEditor(value: EditorValue) {
     setEditor(null);
-    editor.resolve(value);
+    editor?.resolve(value);
   }
 
-  function changeConfirmationSetting(event) {
+  function changeConfirmationSetting(event: ChangeEvent<HTMLInputElement>) {
     const enabled = event.target.checked;
     setConfirmDeletion(enabled);
     try {
@@ -317,19 +367,22 @@ function App() {
   }
 
   const confirmNodeDeletion = useCallback(
-    (request) =>
-      new Promise((resolve) => setPendingDeletion({ request, resolve })),
+    (request: NodeDeletionRequest) =>
+      new Promise<boolean>((resolve) =>
+        setPendingDeletion({ request, resolve }),
+      ),
     [],
   );
 
-  function resolveDeletion(approved) {
+  function resolveDeletion(approved: boolean) {
     if (!pendingDeletion) return;
     const { resolve } = pendingDeletion;
     setPendingDeletion(null);
     resolve(approved);
   }
 
-  async function deleteNode(node) {
+  async function deleteNode(node: Entity) {
+    if (!editor) return;
     const expected = editor.original;
     if (expected !== docRef.current) {
       resolveEditor(null);
@@ -357,7 +410,7 @@ function App() {
     } else if (!result.cancelled) setError(result.error);
   }
 
-  async function open(e) {
+  async function open(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -371,7 +424,12 @@ function App() {
       setTab("pg");
       setError("");
     } catch (err) {
-      setError("Не удалось открыть " + file.name + ": " + err.message);
+      setError(
+        "Не удалось открыть " +
+          file.name +
+          ": " +
+          (err instanceof Error ? err.message : String(err)),
+      );
     }
   }
 
@@ -485,7 +543,9 @@ function App() {
             {[...doc.events].reverse().map((e) => (
               <li key={e.rev}>
                 <b>#{e.rev}</b>{" "}
-                {e.ops.map((o) => o.op + " · " + o.id).join(" / ")}
+                {e.ops
+                  .map((o: { op: string; id: string }) => o.op + " · " + o.id)
+                  .join(" / ")}
               </li>
             ))}
           </ol>
@@ -508,4 +568,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")!).render(<App />);

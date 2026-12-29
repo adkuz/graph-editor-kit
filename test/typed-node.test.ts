@@ -1,3 +1,4 @@
+import type { Action, Entity, GraphDocument, Node } from "graph-editor-kit";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,33 +19,35 @@ const sample = readFileSync(
 );
 
 class Note {
-  constructor(text) {
+  text: string;
+
+  constructor(text: string) {
     this.text = text;
   }
   toPGString() {
     return this.text;
   }
-  static fromPGString(text) {
+  static fromPGString(text: string) {
     return new Note(text);
   }
-  static fromLegacyNode(node) {
-    return new Note(node.props.name[0]);
+  static fromLegacyNode(node: Entity) {
+    return new Note(String(node.props.name[0]));
   }
 }
 
-function apply(document, ops) {
+function apply(document: GraphDocument, ops: Action["ops"]) {
   const result = applyAction(document, {
     actor: "test",
     expectedRevision: document.revision,
     ops,
   });
-  assert.ok(result.ok, result.error);
+  assert.equal(result.ok, true, JSON.stringify(result));
   return result.document;
 }
 
 test("custom data, id and position survive a PG round trip and independent edits", () => {
   const original = parseDocument(sample);
-  const node = {
+  const node: Node<Note> = {
     id: "__proto__",
     position: [12, -4],
     data: new Note('Заметка\n"текст"\\'),
@@ -52,7 +55,7 @@ test("custom data, id and position survive a PG round trip and independent edits
   const added = apply(original, addNodeOps(node, ["note"]));
   assert.equal(added.revision, original.revision + 1);
   assert.deepEqual(
-    added.events.at(-1).changes.map((change) => change.part),
+    added.events.at(-1).changes.map((change: { part: string }) => change.part),
     ["node", "pos"],
   );
   const reopened = parseDocument(serializeDocument(added));
@@ -62,7 +65,7 @@ test("custom data, id and position survive a PG round trip and independent edits
 
   const edited = apply(reopened, [updateNodeDataOp(node.id, new Note(""))]);
   assert.deepEqual(
-    edited.events.at(-1).changes.map((change) => change.part),
+    edited.events.at(-1).changes.map((change: { part: string }) => change.part),
     ["node"],
   );
   const moved = apply(edited, [
@@ -132,14 +135,20 @@ test("invalid payloads and codec failures identify the affected node", () => {
     /pay.*bad data/,
   );
   assert.throws(
+    // @ts-expect-error Exercise the runtime guard for an invalid codec.
     () => updateNodeDataOp("pay", { toPGString: () => 7 }),
     /pay.*строку/,
   );
 });
 
 test("node factories and updaters support immediate and deferred host input", async () => {
-  const seed = { id: "review", position: [100, 20], data: new Note("draft") };
+  const seed: Node<Note> = {
+    id: "review",
+    position: [100, 20],
+    data: new Note("draft"),
+  };
   const added = await createNode(() => seed);
+  assert.ok(added);
   const edited = await updateNode(
     added,
     async (current) => new Note(current.text + "!"),
@@ -147,6 +156,7 @@ test("node factories and updaters support immediate and deferred host input", as
   assert.deepEqual(edited, { ...seed, data: new Note("draft!") });
   assert.equal(seed.data.text, "draft");
 
+  assert.ok(edited);
   const restored = apply(parseDocument(sample), addNodeOps(edited));
   assert.deepEqual(readNode(restored, seed.id, Note), edited);
   assert.deepEqual(await createNode(async () => seed), seed);
