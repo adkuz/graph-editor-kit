@@ -56,23 +56,71 @@
   border: 3px solid #00796c;
   border-radius: 99px;
   background: #fff;
-  width: 13px;
-  height: 13px;
-}
-
-.graph-canvas .edge-caption {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  font: 12px monospace;
-  color: #00685d;
-  background: #f7faf6;
-  padding: 2px 5px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
 }
 
 .graph-canvas .react-flow__node.selected .card,
 .graph-canvas .react-flow__node.selected .compact {
   outline: 2px solid #00796c;
   outline-offset: 2px;
+}
+
+.graph-canvas .editable-edge {
+  cursor: crosshair;
+}
+
+.graph-canvas .editable-edge.is-selected .react-flow__edge-path {
+  stroke: #0757b0;
+}
+
+.graph-canvas .edge-grip:hover,
+.graph-canvas .edge-grip:focus-visible,
+.graph-canvas .edge-grip.is-active {
+  background: #d7ebff;
+  border-color: #0757b0;
+  outline: 3px solid #0757b033;
+}
+
+.graph-canvas .edge-grip:active {
+  cursor: grabbing;
+}
+
+.graph-canvas .edge-segment {
+  pointer-events: stroke;
+  touch-action: none;
+}
+
+.graph-canvas .free-endpoint {
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.graph-canvas .free-endpoint .react-flow__handle {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.graph-canvas .edge-segment:hover {
+  stroke: #0757b022;
+}
+
+.graph-canvas .react-flow__edge:not(.selected) .react-flow__edgeupdater {
+  display: none;
+}
+
+.graph-canvas .react-flow__edge.selected .react-flow__edgeupdater {
+  fill: #fff;
+  stroke: #0757b0;
+  stroke-width: 2px;
+  cursor: crosshair;
+}
+
+.graph-canvas .edge-segment.is-active {
+  stroke: #0757b055;
 }

@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -15,14 +14,14 @@ import {
   Controls,
   Handle,
   Position,
-  BaseEdge,
-  EdgeLabelRenderer,
   MarkerType,
   useReactFlow,
   useNodesState,
+  useEdgesState,
 } from "@xyflow/react";
 import type {
-  EdgeProps,
+  Edge,
+  Connection,
   EdgeTypes,
   Node,
   NodeProps,
@@ -30,22 +29,63 @@ import type {
   OnNodeDrag,
 } from "@xyflow/react";
 import type { Entity, GraphDocument } from "graph-editor-kit";
+import { EditableEdge } from "./editable-edge.js";
+import type { EditableEdgeData } from "./editable-edge.js";
+export { EditableEdge } from "./editable-edge.js";
+export type { EditableEdgeData } from "./editable-edge.js";
+export {
+  calculateRoute,
+  createEditablePath,
+  closestRouteSegment,
+  alignRoute,
+  attachRouteToPorts,
+  pullRouteSegment,
+  moveRouteBend,
+  simplifyRoute,
+} from "graph-editor-kit";
+export type {
+  RoutePoint,
+  RouteRequest,
+  RouteCalculator,
+} from "graph-editor-kit";
 
 export type Point = [number, number];
 export type CanvasOperation =
   | { op: "layout.setNodePosition"; id: string; pos: Point }
-  | { op: "layout.setEdgePath"; id: string; via: Point[] };
+  | { op: "layout.setEdgePath"; id: string; via: Point[] }
+  | {
+      op: "edge.add";
+      id: string;
+      from: string;
+      to: string;
+      props: Entity["props"];
+    }
+  | {
+      op: "edge.update";
+      id: string;
+      from: string;
+      to: string;
+      set: Entity["props"];
+      unset: string[];
+    }
+  | { op: "edge.remove"; id: string }
+  | { op: "node.add"; id: string; labels: string[] }
+  | { op: "node.remove"; id: string };
 
 export type GraphCanvasProps = {
   graph: GraphDocument["graph"];
   layout: GraphDocument["layout"];
-  onAction: (ops: CanvasOperation[]) => void;
+  onAction: (ops: CanvasOperation[]) => unknown;
   onSelectNode?: (id: string) => void;
   nodeVariant?: string;
   dashed?: boolean;
   nodeTypes?: NodeTypes;
   edgeTypes?: EdgeTypes;
   edgeType?: string;
+  cornerRadius?: number;
+  alignment?: boolean;
+  routingMode?: "manual" | "auto";
+  calculateRoute?: EditableEdgeData["calculateRoute"];
 };
 
 export type GraphCanvasHandle = {
@@ -54,19 +94,7 @@ export type GraphCanvasHandle = {
 };
 
 export type GraphNodeData = { name: string; labels: string[]; entity: Entity };
-export type GraphEdgeData = {
-  entity: Entity;
-  via?: Point[];
-  label: string;
-  self: boolean;
-  offset: number;
-  start: (
-    event: ReactPointerEvent<HTMLDivElement>,
-    points: Point[],
-    index: number,
-  ) => void;
-};
-type PathDraft = { id: string; value: Point[] };
+export type GraphEdgeData = EditableEdgeData & { entity: Entity };
 
 const nodeOrigin: Point = [0.5, 0.5];
 
@@ -105,56 +133,28 @@ export function CompactTask({ data }: NodeProps) {
   );
 }
 
-export function RelationEdge({
-  id,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  markerEnd,
-  data,
-  style,
-}: EdgeProps) {
-  const edgeData = data as GraphEdgeData;
-  const points: Point[] = edgeData.via?.length
-    ? edgeData.via
-    : [
-        [
-          (sourceX + targetX) / 2,
-          (sourceY + targetY) / 2 + (edgeData.self ? -80 : edgeData.offset),
-        ],
-      ];
-  const path =
-    `M ${sourceX} ${sourceY} ` +
-    points.map(([x, y]) => `L ${x} ${y}`).join(" ") +
-    ` L ${targetX} ${targetY}`;
+/** Existing relation registrations keep using the editable renderer. */
+export const RelationEdge = EditableEdge;
+
+function FreeEndpoint() {
   return (
-    <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
-      <EdgeLabelRenderer>
-        {points.map(([x, y], index) => (
-          <div
-            key={index}
-            className="edge-grip nodrag nopan"
-            style={{
-              transform: `translate(-50%,-50%) translate(${x}px,${y}px)`,
-            }}
-            onPointerDown={(event) => edgeData.start(event, points, index)}
-            title="Перетащить изгиб"
-          >
-            <span className="edge-caption">
-              {index === 0 ? edgeData.label : ""}
-            </span>
-          </div>
-        ))}
-      </EdgeLabelRenderer>
-    </>
+    <div className="free-endpoint">
+      <Handle type="source" position={Position.Right} />
+      <Handle type="target" position={Position.Left} />
+    </div>
   );
 }
 
-const defaultNodeTypes: NodeTypes = { card: TaskCard, compact: CompactTask };
+const defaultNodeTypes: NodeTypes = {
+  card: TaskCard,
+  compact: CompactTask,
+  freeEndpoint: FreeEndpoint,
+};
 
-const defaultEdgeTypes: EdgeTypes = { relation: RelationEdge };
+const defaultEdgeTypes: EdgeTypes = {
+  relation: RelationEdge,
+  editable: EditableEdge,
+};
 
 function canvasNodes(
   graph: GraphDocument["graph"],
@@ -171,7 +171,11 @@ function canvasNodes(
     return {
       ...old.get(node.id),
       id: node.id,
-      type: variant,
+      type: node.labels.includes("connectorEndpoint")
+        ? "freeEndpoint"
+        : variant,
+      draggable: !node.labels.includes("connectorEndpoint"),
+      selectable: !node.labels.includes("connectorEndpoint"),
       data: {
         name: String(node.props.name?.[0] ?? node.id),
         labels: node.labels,
@@ -193,14 +197,19 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       dashed = false,
       nodeTypes,
       edgeTypes,
-      edgeType = "relation",
+      edgeType = "editable",
+      cornerRadius = 12,
+      alignment = false,
+      routingMode = "manual",
+      calculateRoute,
     },
     ref,
   ) {
     const flow = useReactFlow();
     const container = useRef<HTMLDivElement>(null);
-    const dragCleanup = useRef<(() => void) | null>(null);
-    const [draft, setDraft] = useState<PathDraft | null>(null);
+    const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<GraphEdgeData>>(
+      [],
+    );
     const [initialNodes] = useState(() =>
       canvasNodes(graph, layout, nodeVariant),
     );
@@ -217,7 +226,6 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
     useEffect(() => {
       setNodes((previous) => canvasNodes(graph, layout, nodeVariant, previous));
     }, [graph, layout, nodeVariant, setNodes]);
-    useEffect(() => () => dragCleanup.current?.(), []);
     useImperativeHandle(
       ref,
       () => ({
@@ -237,80 +245,29 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
       [flow],
     );
 
-    const startBend = useCallback(
-      (
-        event: ReactPointerEvent<HTMLDivElement>,
-        id: string,
-        points: Point[],
-        index: number,
-      ) => {
-        if (event.button !== 0) return;
-        event.stopPropagation();
-        dragCleanup.current?.();
-        const pointer = event.pointerId;
-
-        const pointerPos = (e: PointerEvent | ReactPointerEvent): Point => {
-          const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-          return [Math.round(p.x), Math.round(p.y)];
-        };
-
-        const start = pointerPos(event);
-        const offset: Point = [
-          points[index][0] - start[0],
-          points[index][1] - start[1],
-        ];
-
-        const updated = (e: PointerEvent): Point[] => {
-          const p = pointerPos(e);
-          const next: Point = [p[0] + offset[0], p[1] + offset[1]];
-          return points.map((old, i) => (i === index ? next : old));
-        };
-
-        const move = (e: PointerEvent) => {
-          if (e.pointerId === pointer) setDraft({ id, value: updated(e) });
-        };
-
-        const cleanup = () => {
-          window.removeEventListener("pointermove", move);
-          window.removeEventListener("pointerup", end);
-          window.removeEventListener("pointercancel", cancel);
-          if (dragCleanup.current === cleanup) dragCleanup.current = null;
-        };
-
-        const end = (e: PointerEvent) => {
-          if (e.pointerId === pointer) {
-            const via = updated(e);
-            cleanup();
-            setDraft(null);
-            onAction([{ op: "layout.setEdgePath", id, via }]);
-          }
-        };
-
-        const cancel = (e: PointerEvent) => {
-          if (e.pointerId === pointer) {
-            setDraft(null);
-            cleanup();
-          }
-        };
-
-        dragCleanup.current = cleanup;
-        window.addEventListener("pointermove", move);
-        window.addEventListener("pointerup", end);
-        window.addEventListener("pointercancel", cancel);
-      },
-      [flow, onAction],
-    );
-
-    const edges = useMemo(() => {
+    const projectedEdges = useMemo(() => {
       const edgeList = Object.values(graph.edges);
       return edgeList.map((edge) => ({
         id: edge.id,
         source: edge.from!,
         target: edge.to!,
         type: edgeType,
+        sourceHandle:
+          typeof edge.props.sourceHandle?.[0] === "string"
+            ? edge.props.sourceHandle[0]
+            : null,
+        targetHandle:
+          typeof edge.props.targetHandle?.[0] === "string"
+            ? edge.props.targetHandle[0]
+            : null,
         data: {
           entity: edge,
-          via: draft?.id === edge.id ? draft.value : layout.path[edge.id],
+          via: layout.path[edge.id] as Point[] | undefined,
+          points: (layout.path[edge.id] ?? []).map(([x, y]) => ({ x, y })),
+          routingMode,
+          cornerRadius,
+          alignment,
+          calculateRoute,
           label: edge.labels.join(", "),
           self: edge.from === edge.to,
           offset:
@@ -321,11 +278,21 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
                   (e.from === edge.to && e.to === edge.from),
               )
               .findIndex((e) => e.id === edge.id) * 30,
-          start: (
-            event: ReactPointerEvent<HTMLDivElement>,
-            points: Point[],
-            index: number,
-          ) => startBend(event, edge.id, points, index),
+          onSelect: () =>
+            setEdges((previous) =>
+              previous.map((item) => ({
+                ...item,
+                selected: item.id === edge.id,
+              })),
+            ),
+          onPointsChange: (points: { x: number; y: number }[]) =>
+            onAction([
+              {
+                op: "layout.setEdgePath",
+                id: edge.id,
+                via: points.map(({ x, y }) => [x, y]),
+              },
+            ]),
         },
         markerEnd:
           edge.dir === "->"
@@ -337,7 +304,80 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
           strokeDasharray: dashed ? "7 5" : undefined,
         },
       }));
-    }, [graph.edges, layout.path, draft, dashed, startBend, edgeType]);
+    }, [
+      graph.edges,
+      layout.path,
+      dashed,
+      onAction,
+      edgeType,
+      routingMode,
+      cornerRadius,
+      alignment,
+      calculateRoute,
+      setEdges,
+    ]);
+
+    useEffect(() => {
+      setEdges((previous) =>
+        projectedEdges.map((edge) => ({
+          ...edge,
+          selected:
+            previous.find((old) => old.id === edge.id)?.selected ?? false,
+        })),
+      );
+    }, [projectedEdges, setEdges]);
+
+    const connect = useCallback(
+      (connection: Connection, id?: string, prefix: CanvasOperation[] = []) => {
+        const props: Entity["props"] = {};
+        const unset: string[] = [];
+        for (const key of ["sourceHandle", "targetHandle"] as const) {
+          if (connection[key] != null) props[key] = [connection[key]];
+          else unset.push(key);
+        }
+        if (id)
+          onAction([
+            ...prefix,
+            {
+              op: "edge.update",
+              id,
+              from: connection.source,
+              to: connection.target,
+              set: props,
+              unset,
+            },
+            ...[graph.edges[id].from!, graph.edges[id].to!]
+              .filter(
+                (node, i, all) =>
+                  all.indexOf(node) === i &&
+                  node !== connection.source &&
+                  node !== connection.target &&
+                  graph.nodes[node]?.labels.includes("connectorEndpoint") &&
+                  !Object.values(graph.edges).some(
+                    (e) => e.id !== id && (e.from === node || e.to === node),
+                  ),
+              )
+              .map((node): CanvasOperation => ({
+                op: "node.remove",
+                id: node,
+              })),
+          ]);
+        else {
+          let number = 1;
+          while (Object.hasOwn(graph.edges, `e${number}`)) number++;
+          onAction([
+            {
+              op: "edge.add",
+              id: `e${number}`,
+              from: connection.source,
+              to: connection.target,
+              props,
+            },
+          ]);
+        }
+      },
+      [graph.edges, graph.nodes, onAction],
+    );
 
     const onNodeDragStop = useCallback<OnNodeDrag<Node>>(
       (_, node, dragged) => {
@@ -353,7 +393,47 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
     );
 
     return (
-      <div className="graph-canvas" ref={container}>
+      <div
+        className="graph-canvas"
+        ref={container}
+        onKeyDown={(event) => {
+          if (event.key !== "Delete" && event.key !== "Backspace") return;
+          const target = event.target as HTMLElement;
+          if (
+            target.closest(
+              "input, textarea, select, [contenteditable=true], .edge-grip",
+            )
+          )
+            return;
+          const selected = edges.filter((edge) => edge.selected);
+          if (!selected.length) return;
+          event.preventDefault();
+          onAction([
+            ...selected.map((edge): CanvasOperation => ({
+              op: "edge.remove",
+              id: edge.id,
+            })),
+            ...Object.values(graph.nodes)
+              .filter(
+                (node) =>
+                  node.labels.includes("connectorEndpoint") &&
+                  selected.some(
+                    (edge) =>
+                      edge.source === node.id || edge.target === node.id,
+                  ) &&
+                  !Object.values(graph.edges).some(
+                    (edge) =>
+                      !selected.some((item) => item.id === edge.id) &&
+                      (edge.from === node.id || edge.to === node.id),
+                  ),
+              )
+              .map((node): CanvasOperation => ({
+                op: "node.remove",
+                id: node.id,
+              })),
+          ]);
+        }}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -361,11 +441,59 @@ const GraphCanvasInner = forwardRef<GraphCanvasHandle, GraphCanvasProps>(
           nodeTypes={registeredNodes}
           edgeTypes={registeredEdges}
           onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={(connection) => connect(connection)}
+          onReconnect={(edge, connection) => connect(connection, edge.id)}
+          onReconnectEnd={(event, edge, fixedHandleType, state) => {
+            const handleType =
+              fixedHandleType === "source" ? "target" : "source";
+            if (state.isValid || state.toNode) return;
+            const pointer =
+              "changedTouches" in event ? event.changedTouches[0] : event;
+            if (!pointer) return;
+            const point = flow.screenToFlowPosition({
+              x: pointer.clientX,
+              y: pointer.clientY,
+            });
+            const old = handleType === "source" ? edge.source : edge.target;
+            let anchor = old;
+            const ops: CanvasOperation[] = [];
+            if (!graph.nodes[old]?.labels.includes("connectorEndpoint")) {
+              let index = 1;
+              while (Object.hasOwn(graph.nodes, `endpoint${index}`)) index++;
+              anchor = `endpoint${index}`;
+              ops.push({
+                op: "node.add",
+                id: anchor,
+                labels: ["connectorEndpoint"],
+              });
+            }
+            ops.push({
+              op: "layout.setNodePosition",
+              id: anchor,
+              pos: [point.x, point.y],
+            });
+            connect(
+              {
+                source: handleType === "source" ? anchor : edge.source,
+                target: handleType === "target" ? anchor : edge.target,
+                sourceHandle:
+                  handleType === "source" ? null : (edge.sourceHandle ?? null),
+                targetHandle:
+                  handleType === "target" ? null : (edge.targetHandle ?? null),
+              },
+              edge.id,
+              ops,
+            );
+          }}
           onNodeDragStop={onNodeDragStop}
-          onNodeClick={(_, node) => onSelectNode?.(node.id)}
+          onNodeClick={(_, node) => {
+            if (node.type !== "freeEndpoint") onSelectNode?.(node.id);
+          }}
+          autoPanOnConnect={false}
           autoPanOnNodeDrag={false}
           autoPanOnNodeFocus={false}
-          nodesConnectable={false}
+          nodesConnectable
           deleteKeyCode={null}
           fitView
           fitViewOptions={fitViewOptions}
