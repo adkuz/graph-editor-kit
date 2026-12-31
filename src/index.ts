@@ -913,3 +913,51 @@ export async function applyActionWithConfirmation(
   }
   return applyAction(current, planned);
 }
+
+export {
+  calculateRoute,
+  createEditablePath,
+  closestRouteSegment,
+  alignRoute,
+  attachRouteToPorts,
+  pullRouteSegment,
+  moveRouteBend,
+  simplifyRoute,
+} from "./routing.js";
+export type { RoutePoint, RouteRequest, RouteCalculator } from "./routing.js";
+
+/** Undo/redo a route-only event by appending its inverse to the journal. */
+export function reverseRouteAction(
+  document: GraphDocument,
+  revision: number,
+  expectedRevision: number,
+): ActionResult {
+  const event = document.events.find((item) => item.rev === revision);
+  if (
+    !event ||
+    !event.changes.length ||
+    event.changes.some((c: any) => c.part !== "path") ||
+    event.changes.some(
+      (c: any) => !equal(document.layout.path[c.id] ?? null, c.after),
+    )
+  )
+    return {
+      ok: false,
+      error: "Маршрут уже изменился или действие не является правкой маршрута",
+      revision: document.revision,
+    };
+  const result = applyAction(document, {
+    actor: "user",
+    expectedRevision,
+    ops: event.changes.map((c: any) => ({
+      op: "layout.setEdgePath",
+      id: c.id,
+      via: c.before ?? [],
+    })),
+  });
+  if (result.ok && result.revision !== document.revision) {
+    const last = result.document.events.at(-1);
+    last[event.undoOf ? "redoOf" : "undoOf"] = revision;
+  }
+  return result;
+}

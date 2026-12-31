@@ -7,7 +7,11 @@ import type {
   NodeDeletionRequest,
   Position,
 } from "graph-editor-kit";
-import type { GraphCanvasHandle, Point } from "@graph-editor-kit/react-flow";
+import type {
+  CanvasOperation,
+  GraphCanvasHandle,
+  Point,
+} from "@graph-editor-kit/react-flow";
 import type { NodeData, FormValues } from "./node-actions.ts";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +23,7 @@ import {
   createNode,
   updateNode,
   parseDocument,
+  reverseRouteAction,
   serializeDocument,
   readGraph,
   applyAction,
@@ -252,6 +257,7 @@ function App() {
     [generation, setGeneration] = useState(0);
   const [variant, setVariant] = useState("card"),
     [dashed, setDashed] = useState(false),
+    [alignment, setAlignment] = useState(true),
     [sidebarOpen, setSidebarOpen] = useState(
       () => window.matchMedia("(min-width: 701px)").matches,
     ),
@@ -265,11 +271,13 @@ function App() {
     [pendingDeletion, setPendingDeletion] = useState<DeletionState | null>(
       null,
     );
+  const routeUndo = useRef<number[]>([]),
+    routeRedo = useRef<number[]>([]);
   const action = useCallback(
     (ops: Action["ops"], expected = docRef.current) => {
       const current = docRef.current;
       if (current !== expected) {
-        setError("Документ изменился во время редактирования узла.");
+        setError("Документ изменился во время редактирования.");
         return;
       }
       const result = applyAction(current, {
@@ -278,6 +286,11 @@ function App() {
         ops,
       });
       if (result.ok) {
+        if (result.revision !== current.revision) {
+          routeRedo.current = [];
+          if (ops.every((op) => op.op === "layout.setEdgePath"))
+            routeUndo.current.push(result.revision);
+        }
         docRef.current = result.document;
         setDoc(result.document);
         setError("");
@@ -286,6 +299,31 @@ function App() {
     },
     [],
   );
+
+  const canvasAction = useCallback(
+    (ops: CanvasOperation[]) => action(ops, doc),
+    [action, doc],
+  );
+
+  function reverseRoute(redo = false) {
+    const stack = redo ? routeRedo.current : routeUndo.current;
+    const revision = stack.at(-1);
+    if (!revision) return;
+    const result = reverseRouteAction(
+      docRef.current,
+      revision,
+      docRef.current.revision,
+    );
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    stack.pop();
+    (redo ? routeUndo.current : routeRedo.current).push(result.revision);
+    docRef.current = result.document;
+    setDoc(result.document);
+    setError("");
+  }
 
   function newPosition(): Point {
     const [centerX, centerY] = canvasRef.current?.getViewportCenter() ?? [0, 0];
@@ -389,7 +427,7 @@ function App() {
     const expected = editor.original;
     if (expected !== docRef.current) {
       resolveEditor(null);
-      setError("Документ изменился во время редактирования узла.");
+      setError("Документ изменился во время редактирования.");
       return;
     }
     const result = await applyActionWithConfirmation(
@@ -419,6 +457,8 @@ function App() {
     if (!file) return;
     try {
       const next = parseDocument(await file.text());
+      routeUndo.current = [];
+      routeRedo.current = [];
       docRef.current = next;
       setDoc(next);
       setFilename(file.name);
@@ -448,7 +488,20 @@ function App() {
   }
 
   return (
-    <main>
+    <main
+      onKeyDown={(event) => {
+        if (
+          !(event.ctrlKey || event.metaKey) ||
+          !["z", "y"].includes(event.key.toLowerCase()) ||
+          (event.target as HTMLElement).closest(
+            "input, textarea, [contenteditable=true]",
+          )
+        )
+          return;
+        event.preventDefault();
+        reverseRoute(event.shiftKey || event.key.toLowerCase() === "y");
+      }}
+    >
       <header>
         <div className="app-icon" aria-hidden="true">
           ◇
@@ -469,6 +522,18 @@ function App() {
         </label>
         <button className="save" onClick={download}>
           Сохранить .pg
+        </button>
+        <button
+          disabled={!routeUndo.current.length}
+          onClick={() => reverseRoute()}
+        >
+          Отменить маршрут
+        </button>
+        <button
+          disabled={!routeRedo.current.length}
+          onClick={() => reverseRoute(true)}
+        >
+          Повторить маршрут
         </button>
       </header>
       {error && (
@@ -522,10 +587,21 @@ function App() {
                 <option value="true">Пунктирные</option>
               </select>
             </label>
+            <label className="confirmation-setting">
+              <input
+                type="checkbox"
+                checked={alignment}
+                onChange={(event) => setAlignment(event.target.checked)}
+              />
+              Выравнивание
+            </label>
           </div>
           <div className="hint">
-            Выберите карточку для изменения или перетащите её. Точку на линии
-            можно перемещать.
+            Соедините порты карточек, чтобы создать связь. Выберите линию и
+            перетащите изгиб; двойной щелчок добавляет точку. Delete удаляет
+            выбранную точку или связь. В режиме «Выравнивание» тяните участок
+            линии, чтобы сдвинуть его вместе с соседними изгибами. Концы
+            выбранной связи можно переподключить.
           </div>
           <section className="inspector">
             <nav>
@@ -571,7 +647,8 @@ function App() {
             layout={doc.layout}
             nodeVariant={variant}
             dashed={dashed}
-            onAction={action}
+            alignment={alignment}
+            onAction={canvasAction}
             nodeTypes={demoNodeTypes}
             onSelectNode={editNode}
           />
